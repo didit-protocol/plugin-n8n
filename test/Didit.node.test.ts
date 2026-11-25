@@ -9,7 +9,11 @@ import { fakeContext, fixture, httpError } from './helpers';
 const BASE = 'https://verification.didit.me';
 const SESSION = '11111111-2222-3333-4444-555555555555';
 
-async function run(params: IDataObject | IDataObject[], respond: unknown[], continueOnFail = false) {
+async function run(
+	params: IDataObject | IDataObject[],
+	respond: unknown[],
+	continueOnFail = false,
+) {
 	const fake = fakeContext({ params, respond, continueOnFail });
 	const output = await new Didit().execute.call(fake.ctx);
 	return { ...fake, output: output[0] };
@@ -62,7 +66,12 @@ const cases: Case[] = [
 	},
 	{
 		title: 'session: get decision',
-		params: { resource: 'session', operation: 'getDecision', sessionId: SESSION, include: ['events'] },
+		params: {
+			resource: 'session',
+			operation: 'getDecision',
+			sessionId: SESSION,
+			include: ['events'],
+		},
 		fixture: 'session-decision',
 		method: 'GET',
 		path: `/v3/session/${SESSION}/decision/`,
@@ -94,7 +103,10 @@ const cases: Case[] = [
 		fixture: 'session-update-status',
 		method: 'PATCH',
 		path: `/v3/session/${SESSION}/update-status/`,
-		body: { new_status: 'Resubmitted', nodes_to_resubmit: [{ node_id: 'feature_ocr', feature: 'OCR' }] },
+		body: {
+			new_status: 'Resubmitted',
+			nodes_to_resubmit: [{ node_id: 'feature_ocr', feature: 'OCR' }],
+		},
 	},
 	{
 		title: 'session: delete never keeps face data',
@@ -119,7 +131,11 @@ const cases: Case[] = [
 			operation: 'screen',
 			fullName: 'Acme Trading Ltd',
 			entityType: 'company',
-			additionalFields: { nationality: 'GB', include_ongoing_monitoring: true, vendor_data: 'biz-9' },
+			additionalFields: {
+				nationality: 'GB',
+				include_ongoing_monitoring: true,
+				vendor_data: 'biz-9',
+			},
 		},
 		fixture: 'aml-screen',
 		method: 'POST',
@@ -143,7 +159,11 @@ const cases: Case[] = [
 		fixture: 'phone-send',
 		method: 'POST',
 		path: '/v3/phone/send/',
-		body: { phone_number: '+14155552671', options: { code_size: 6, preferred_channel: 'sms' }, vendor_data: 'user-1234' },
+		body: {
+			phone_number: '+14155552671',
+			options: { code_size: 6, preferred_channel: 'sms' },
+			vendor_data: 'user-1234',
+		},
 	},
 	{
 		title: 'phone: check code',
@@ -161,7 +181,12 @@ const cases: Case[] = [
 	},
 	{
 		title: 'email: send code',
-		params: { resource: 'email', operation: 'sendCode', email: 'alice@example.com', additionalFields: { locale: 'fr' } },
+		params: {
+			resource: 'email',
+			operation: 'sendCode',
+			email: 'alice@example.com',
+			additionalFields: { locale: 'fr' },
+		},
 		fixture: 'email-send',
 		method: 'POST',
 		path: '/v3/email/send/',
@@ -169,7 +194,13 @@ const cases: Case[] = [
 	},
 	{
 		title: 'email: check code',
-		params: { resource: 'email', operation: 'checkCode', email: 'alice@example.com', code: '654321', checkOptions: {} },
+		params: {
+			resource: 'email',
+			operation: 'checkCode',
+			email: 'alice@example.com',
+			code: '654321',
+			checkOptions: {},
+		},
 		fixture: 'email-check',
 		method: 'POST',
 		path: '/v3/email/check/',
@@ -224,20 +255,34 @@ const cases: Case[] = [
 			transaction_id: 'txn-001',
 			transaction_category: 'finance',
 			transaction_at: '2026-11-20T10:00:00.000Z',
-			transaction_details: { direction: 'outbound', amount: 250.5, currency: 'EUR', action_type: 'withdrawal' },
+			transaction_details: {
+				direction: 'outbound',
+				amount: 250.5,
+				currency: 'EUR',
+				action_type: 'withdrawal',
+			},
 			subject: { vendor_data: 'user-12345', full_name: 'Jane Doe' },
 		},
 	},
 	{
 		title: 'transaction: get',
-		params: { resource: 'transaction', operation: 'get', transactionUuid: 'abcdef12-3456-4890-abcd-ef1234567890' },
+		params: {
+			resource: 'transaction',
+			operation: 'get',
+			transactionUuid: 'abcdef12-3456-4890-abcd-ef1234567890',
+		},
 		fixture: 'transaction-get',
 		method: 'GET',
 		path: '/v3/transactions/abcdef12-3456-4890-abcd-ef1234567890/',
 	},
 	{
 		title: 'blocklist: add',
-		params: { resource: 'blocklist', operation: 'add', sessionId: SESSION, items: ['face', 'email'] },
+		params: {
+			resource: 'blocklist',
+			operation: 'add',
+			sessionId: SESSION,
+			items: ['face', 'email'],
+		},
 		fixture: 'blocklist-add',
 		method: 'POST',
 		path: '/v3/blocklist/add/',
@@ -277,7 +322,12 @@ const cases: Case[] = [
 		fixture: 'bank-link-create',
 		method: 'POST',
 		path: '/v3/bank/links/',
-		body: { access: 'ongoing', country: 'ES', data: ['accounts', 'balances'], end_user: { reference: 'client-7731' } },
+		body: {
+			access: 'ongoing',
+			country: 'ES',
+			data: ['accounts', 'balances'],
+			end_user: { reference: 'client-7731' },
+		},
 	},
 	{
 		title: 'bank: get account',
@@ -375,7 +425,11 @@ describe('Didit node operations', () => {
 		);
 		expect(requests[0].method).toBe('DELETE');
 		expect(requests[0].url).toBe(`${BASE}/v3/lists/list-uuid/entries/entry-uuid/`);
-		expect(output[0].json).toEqual({ deleted: true, list_uuid: 'list-uuid', entry_uuid: 'entry-uuid' });
+		expect(output[0].json).toEqual({
+			deleted: true,
+			list_uuid: 'list-uuid',
+			entry_uuid: 'entry-uuid',
+		});
 	});
 
 	it('load options: workflows skip archived ones and mark the default', async () => {
@@ -386,14 +440,21 @@ describe('Didit node operations', () => {
 					count: 2,
 					next: null,
 					results: [
-						{ workflow_id: 'a', workflow_label: 'Standard KYC', is_default: true, features: 'OCR + LIVENESS' },
+						{
+							workflow_id: 'a',
+							workflow_label: 'Standard KYC',
+							is_default: true,
+							features: 'OCR + LIVENESS',
+						},
 						{ workflow_id: 'b', workflow_label: 'Old', is_archived: true },
 					],
 				},
 			],
 		});
 		const options = await new Didit().methods.loadOptions.getWorkflows.call(ctx);
-		expect(options).toEqual([{ name: 'Standard KYC (default)', value: 'a', description: 'OCR + LIVENESS' }]);
+		expect(options).toEqual([
+			{ name: 'Standard KYC (default)', value: 'a', description: 'OCR + LIVENESS' },
+		]);
 	});
 
 	it('load options: lists', async () => {
@@ -408,21 +469,29 @@ describe('Didit node errors', () => {
 	it('a wrong API key gives a plain English error', async () => {
 		const error = httpError(401, fixture('error-401'));
 		await expect(
-			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION, include: [] }, [error]),
+			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION, include: [] }, [
+				error,
+			]),
 		).rejects.toThrow(/API key is wrong, revoked or expired/);
 	});
 
 	it('not found and rate limit are explained', async () => {
 		await expect(
-			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [httpError(404, fixture('error-404'))]),
+			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [
+				httpError(404, fixture('error-404')),
+			]),
 		).rejects.toBeInstanceOf(NodeApiError);
 		await expect(
-			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [httpError(429, fixture('error-429'))]),
+			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [
+				httpError(429, fixture('error-429')),
+			]),
 		).rejects.toThrow(/rate limit/);
 	});
 
 	it('a network failure surfaces as a node error', async () => {
-		const network = Object.assign(new Error('getaddrinfo ENOTFOUND verification.didit.me'), { code: 'ENOTFOUND' });
+		const network = Object.assign(new Error('getaddrinfo ENOTFOUND verification.didit.me'), {
+			code: 'ENOTFOUND',
+		});
 		await expect(
 			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [network]),
 		).rejects.toBeInstanceOf(NodeApiError);
@@ -453,12 +522,17 @@ describe('Didit node errors', () => {
 			},
 			respond: [],
 		});
-		await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/Metadata must be a JSON object/);
+		await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(
+			/Metadata must be a JSON object/,
+		);
 		expect(fake.requests).toHaveLength(0);
 	});
 
 	it('the API key is never part of the request the node builds', async () => {
-		const { requests } = await run({ resource: 'transaction', operation: 'get', transactionUuid: 'x' }, [{}]);
+		const { requests } = await run(
+			{ resource: 'transaction', operation: 'get', transactionUuid: 'x' },
+			[{}],
+		);
 		expect(JSON.stringify(requests)).not.toContain('test-api-key');
 	});
 });
@@ -471,6 +545,8 @@ describe('Didit API credential', () => {
 			properties: { headers: { 'x-api-key': '={{$credentials.apiKey}}' } },
 		});
 		expect(credential.test.request.url).toBe('/v3/workflows/');
-		expect(credential.properties.find((p) => p.name === 'apiKey')?.typeOptions?.password).toBe(true);
+		expect(credential.properties.find((p) => p.name === 'apiKey')?.typeOptions?.password).toBe(
+			true,
+		);
 	});
 });

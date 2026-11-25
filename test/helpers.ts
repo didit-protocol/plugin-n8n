@@ -45,7 +45,9 @@ export function fakeContext(options: {
 
 	const ctx = {
 		getInputData: () =>
-			Array.from({ length: Array.isArray(options.params) ? options.params.length : 1 }, () => ({ json: {} })),
+			Array.from({ length: Array.isArray(options.params) ? options.params.length : 1 }, () => ({
+				json: {},
+			})),
 		getNodeParameter: (name: string, i?: number | unknown, ...fallback: unknown[]) => {
 			const index = typeof i === 'number' ? i : 0;
 			const value = paramsFor(index)[name];
@@ -87,8 +89,10 @@ export function fakeContext(options: {
 			},
 			returnJsonArray: (data: IDataObject | IDataObject[]) =>
 				(Array.isArray(data) ? data : [data]).map((json) => ({ json })),
-			constructExecutionMetaData: (items: Array<{ json: IDataObject }>, meta: { itemData: { item: number } }) =>
-				items.map((item) => ({ ...item, pairedItem: meta.itemData })),
+			constructExecutionMetaData: (
+				items: Array<{ json: IDataObject }>,
+				meta: { itemData: { item: number } },
+			) => items.map((item) => ({ ...item, pairedItem: meta.itemData })),
 			prepareBinaryData: async (buffer: Buffer, fileName: string, mimeType: string) => ({
 				data: buffer.toString('base64'),
 				fileName,
