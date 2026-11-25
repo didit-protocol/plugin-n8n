@@ -10,7 +10,7 @@ import {
 	type SeenEvents,
 } from '../nodes/DiditTrigger/signature';
 
-const SECRET = 'tno2NTeRC1ZK3sBOYlBJDyEzBVENl3pQ1AcZyAW0xnQ';
+const SIGNING_KEY = 'test-signing-key';
 const NOW = 1774970000;
 
 // Body as Didit sends it: Python json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=True).
@@ -50,9 +50,9 @@ describe('verifyDiditSignature', () => {
 
 	it('accepts a valid X-Signature-V2', () => {
 		const result = verifyDiditSignature({
-			headers: headers({ 'x-signature-v2': hmac(SECRET, canonical) }),
+			headers: headers({ 'x-signature-v2': hmac(SIGNING_KEY, canonical) }),
 			body: JSON.parse(rawBody),
-			secret: SECRET,
+			secret: SIGNING_KEY,
 			now: NOW,
 		});
 		expect(result).toEqual({ valid: true, method: 'v2' });
@@ -60,10 +60,10 @@ describe('verifyDiditSignature', () => {
 
 	it('accepts a valid raw X-Signature when V2 is absent', () => {
 		const result = verifyDiditSignature({
-			headers: headers({ 'x-signature': hmac(SECRET, rawBody) }),
+			headers: headers({ 'x-signature': hmac(SIGNING_KEY, rawBody) }),
 			rawBody: Buffer.from(rawBody),
 			body: JSON.parse(rawBody),
-			secret: SECRET,
+			secret: SIGNING_KEY,
 			now: NOW,
 		});
 		expect(result).toEqual({ valid: true, method: 'raw' });
@@ -73,10 +73,10 @@ describe('verifyDiditSignature', () => {
 		const result = verifyDiditSignature({
 			headers: headers({
 				'x-signature-v2': hmac('the-new-secret', canonical),
-				'x-signature-v2-previous': hmac(SECRET, canonical),
+				'x-signature-v2-previous': hmac(SIGNING_KEY, canonical),
 			}),
 			body: JSON.parse(rawBody),
-			secret: SECRET,
+			secret: SIGNING_KEY,
 			now: NOW,
 		});
 		expect(result).toEqual({ valid: true, method: 'v2-previous' });
@@ -86,12 +86,12 @@ describe('verifyDiditSignature', () => {
 		const tampered = { ...JSON.parse(rawBody), status: 'Declined' };
 		const result = verifyDiditSignature({
 			headers: headers({
-				'x-signature-v2': hmac(SECRET, canonical),
-				'x-signature': hmac(SECRET, rawBody),
+				'x-signature-v2': hmac(SIGNING_KEY, canonical),
+				'x-signature': hmac(SIGNING_KEY, rawBody),
 			}),
 			rawBody: Buffer.from(JSON.stringify(tampered)),
 			body: tampered,
-			secret: SECRET,
+			secret: SIGNING_KEY,
 			now: NOW,
 		});
 		expect(result).toEqual({ valid: false, reason: 'mismatch' });
@@ -101,19 +101,19 @@ describe('verifyDiditSignature', () => {
 		const result = verifyDiditSignature({
 			headers: headers({ 'x-signature-v2': hmac('another-secret', canonical) }),
 			body: JSON.parse(rawBody),
-			secret: SECRET,
+			secret: SIGNING_KEY,
 			now: NOW,
 		});
 		expect(result.valid).toBe(false);
 	});
 
 	it('rejects a delivery older than 5 minutes and accepts one inside the window', () => {
-		const signed = { 'x-signature-v2': hmac(SECRET, canonical) };
+		const signed = { 'x-signature-v2': hmac(SIGNING_KEY, canonical) };
 		expect(
 			verifyDiditSignature({
 				headers: headers(signed),
 				body: JSON.parse(rawBody),
-				secret: SECRET,
+				secret: SIGNING_KEY,
 				now: NOW + 301,
 			}),
 		).toEqual({ valid: false, reason: 'stale-timestamp' });
@@ -121,7 +121,7 @@ describe('verifyDiditSignature', () => {
 			verifyDiditSignature({
 				headers: headers(signed),
 				body: JSON.parse(rawBody),
-				secret: SECRET,
+				secret: SIGNING_KEY,
 				now: NOW + 300,
 			}).valid,
 		).toBe(true);
@@ -129,22 +129,24 @@ describe('verifyDiditSignature', () => {
 
 	it('rejects missing headers and never accepts the deprecated X-Signature-Simple', () => {
 		const parsed = JSON.parse(rawBody);
-		expect(verifyDiditSignature({ headers: {}, body: parsed, secret: SECRET, now: NOW })).toEqual({
+		expect(
+			verifyDiditSignature({ headers: {}, body: parsed, secret: SIGNING_KEY, now: NOW }),
+		).toEqual({
 			valid: false,
 			reason: 'missing-timestamp',
 		});
-		const simple = hmac(SECRET, `${NOW}:${body.session_id}:Approved:status.updated`);
+		const simple = hmac(SIGNING_KEY, `${NOW}:${body.session_id}:Approved:status.updated`);
 		expect(
 			verifyDiditSignature({
 				headers: headers({ 'x-signature-simple': simple }),
 				body: parsed,
-				secret: SECRET,
+				secret: SIGNING_KEY,
 				now: NOW,
 			}),
 		).toEqual({ valid: false, reason: 'missing-signature' });
 		expect(
 			verifyDiditSignature({
-				headers: headers({ 'x-signature-v2': hmac(SECRET, canonical) }),
+				headers: headers({ 'x-signature-v2': hmac(SIGNING_KEY, canonical) }),
 				body: parsed,
 				secret: '',
 				now: NOW,
