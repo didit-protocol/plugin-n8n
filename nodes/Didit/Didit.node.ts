@@ -109,11 +109,11 @@ export class Didit implements INodeType {
 					returnData.push({ ...(result as INodeExecutionData), pairedItem: { item: i } });
 				} else {
 					const rows = Array.isArray(result) ? result : [(result ?? {}) as IDataObject];
-					returnData.push(
-						...this.helpers.constructExecutionMetaData(this.helpers.returnJsonArray(rows), {
-							itemData: { item: i },
-						}),
-					);
+					const items = this.helpers.constructExecutionMetaData(this.helpers.returnJsonArray(rows), {
+						itemData: { item: i },
+					});
+					// One at a time: spreading a large list into push() can exceed the argument limit.
+					for (const item of items) returnData.push(item);
 				}
 			} catch (error) {
 				if (this.continueOnFail()) {
