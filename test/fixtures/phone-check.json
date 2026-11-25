@@ -10,7 +10,7 @@
     "country_code": "US",
     "country_name": "United States",
     "carrier": {
-      "name": "AT&T",
+      "name": "Example Carrier",
       "type": "mobile"
     },
     "is_disposable": false,
