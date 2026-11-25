@@ -65,14 +65,14 @@ function errorStatus(error: JsonObject): number | undefined {
 	return undefined;
 }
 
-export async function diditApiRequest(
+export async function diditApiRequest<T = IDataObject>(
 	this: DiditContext,
 	method: IHttpRequestMethods,
 	path: string,
 	body?: IDataObject,
 	qs?: IDataObject,
 	options: DiditRequestOptions = {},
-): Promise<any> {
+): Promise<T> {
 	const credentials = await this.getCredentials('diditApi');
 	const baseUrl = String(credentials.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
 
@@ -92,7 +92,7 @@ export async function diditApiRequest(
 	}
 
 	try {
-		return await this.helpers.httpRequestWithAuthentication.call(this, 'diditApi', request);
+		return (await this.helpers.httpRequestWithAuthentication.call(this, 'diditApi', request)) as T;
 	} catch (error) {
 		const status = errorStatus(error as JsonObject);
 		const message = describeHttpStatus(status);
@@ -171,17 +171,15 @@ export function compact(object: IDataObject): IDataObject {
 	return result;
 }
 
-/** Parses a JSON parameter that n8n may hand over as a string or as an object. */
-export function parseJsonParameter(value: unknown, name: string): IDataObject | undefined {
+/** Parses a JSON parameter that n8n may hand over as a string or as an object. Returns null when invalid. */
+export function parseJsonParameter(value: unknown): IDataObject | undefined | null {
 	if (value === undefined || value === null || value === '') return undefined;
-	if (typeof value === 'object') return value as IDataObject;
+	if (typeof value === 'object') return Array.isArray(value) ? null : (value as IDataObject);
 	try {
-		const parsed = JSON.parse(String(value));
-		if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			throw new Error('not an object');
-		}
+		const parsed: unknown = JSON.parse(String(value));
+		if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
 		return parsed as IDataObject;
 	} catch {
-		throw new Error(`${name} must be a JSON object`);
+		return null;
 	}
 }

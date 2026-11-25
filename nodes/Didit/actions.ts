@@ -14,12 +14,11 @@ type Result = IDataObject | IDataObject[] | INodeExecutionData;
 const enc = encodeURIComponent;
 
 function json(ctx: IExecuteFunctions, i: number, value: unknown, name: string): IDataObject | undefined {
-	try {
-		const parsed = parseJsonParameter(value, name);
-		return parsed && Object.keys(parsed).length > 0 ? parsed : undefined;
-	} catch (error) {
-		throw new NodeOperationError(ctx.getNode(), (error as Error).message, { itemIndex: i });
+	const parsed = parseJsonParameter(value);
+	if (parsed === null) {
+		throw new NodeOperationError(ctx.getNode(), `${name} must be a JSON object`, { itemIndex: i });
 	}
+	return parsed && Object.keys(parsed).length > 0 ? parsed : undefined;
 }
 
 /** Splits additional fields into the body and the request options (idempotency key). */
@@ -154,7 +153,7 @@ async function session(ctx: IExecuteFunctions, operation: string, i: number): Pr
 	if (operation === 'generatePdf') {
 		const language = str(ctx, 'reportLanguage', i);
 		const binaryPropertyName = required(ctx, 'binaryPropertyName', 'Output field', i);
-		const data = (await diditApiRequest.call(
+		const data = (await diditApiRequest.call<DiditContext, Parameters<typeof diditApiRequest>, Promise<ArrayBuffer | Buffer>>(
 			ctx,
 			'GET',
 			`/v3/session/${sessionId}/generate-pdf/`,
