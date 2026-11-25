@@ -65,7 +65,7 @@ export const kybFields: INodeProperties[] = [
 		required: true,
 		default: '',
 		description:
-			'The kyb_response_ID of a company returned by Search Company. It is short-lived: select soon after searching.',
+			'The kyb_response_id of a company returned by Search Company. It is short-lived: select soon after searching.',
 		displayOptions: { show: { resource: ['kyb'], operation: ['select'] } },
 	},
 	{
