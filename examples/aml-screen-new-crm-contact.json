@@ -1,0 +1,150 @@
+{
+  "name": "Didit: AML screening for a new CRM contact",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "didit-new-contact",
+        "options": {}
+      },
+      "id": "b498d753-5893-5bf1-9368-6d9decc9756a",
+      "name": "New CRM Contact",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f7a34628-36d1-4698-be32-62ba31408e9a"
+    },
+    {
+      "parameters": {
+        "resource": "aml",
+        "operation": "screen",
+        "fullName": "={{ $json.body.full_name }}",
+        "entityType": "person",
+        "additionalFields": {
+          "date_of_birth": "={{ $json.body.date_of_birth }}",
+          "nationality": "={{ $json.body.country_code }}",
+          "vendor_data": "={{ $json.body.contact_id }}",
+          "include_ongoing_monitoring": true
+        }
+      },
+      "id": "7693c174-1e7e-572d-8cce-3b13555b6c1c",
+      "name": "Screen Contact",
+      "type": "n8n-nodes-didit.didit",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "credentials": {
+        "diditApi": {
+          "id": "",
+          "name": "Didit API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec6a6e59-cf11-5956-a7aa-0f4f84b88c9a",
+              "leftValue": "={{ $json.aml.status }}",
+              "rightValue": "Approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "318dcfb1-3a9b-59fb-a520-595dde50eaed",
+      "name": "Clear?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "45a7326e-f8aa-5596-9dfb-f1b9b38265e2",
+      "name": "Mark Contact as Screened",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1bfe49e5-113b-563f-bb96-7dbad9aaa609",
+      "name": "Send to Compliance Review",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "New CRM Contact": {
+      "main": [
+        [
+          {
+            "node": "Screen Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen Contact": {
+      "main": [
+        [
+          {
+            "node": "Clear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear?": {
+      "main": [
+        [
+          {
+            "node": "Mark Contact as Screened",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to Compliance Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
