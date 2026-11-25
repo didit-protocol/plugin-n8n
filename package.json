@@ -1,0 +1,63 @@
+{
+	"name": "n8n-nodes-didit",
+	"version": "0.1.0",
+	"description": "Didit identity verification for n8n: KYC sessions, AML screening, KYB, phone and email verification, transaction monitoring, lists, Bank Link and webhook triggers.",
+	"license": "MIT",
+	"homepage": "https://github.com/didit-protocol/plugin-n8n#readme",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"didit",
+		"kyc",
+		"kyb",
+		"aml",
+		"identity-verification"
+	],
+	"author": {
+		"name": "Didit",
+		"email": "hello@didit.me",
+		"url": "https://didit.me"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/didit-protocol/plugin-n8n.git"
+	},
+	"bugs": {
+		"url": "https://github.com/didit-protocol/plugin-n8n/issues"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"test": "vitest run",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist",
+		"!dist/tsconfig.tsbuildinfo"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/DiditApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/Didit/Didit.node.js",
+			"dist/nodes/DiditTrigger/DiditTrigger.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "0.58.6",
+		"eslint": "9.32.0",
+		"n8n-workflow": "2.49.4",
+		"prettier": "3.6.2",
+		"typescript": "5.9.2",
+		"vitest": "5.1.1"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

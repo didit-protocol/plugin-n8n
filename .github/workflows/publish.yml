@@ -1,0 +1,72 @@
+# Publishes n8n-nodes-didit to npm with a provenance statement when a v* tag is pushed
+# (for example v0.1.0). n8n requires verified community nodes to be published from
+# GitHub Actions with provenance.
+#
+# Authentication: the NPM_TOKEN repository secret (a granular npm token with publish
+# rights on n8n-nodes-didit). When it is not set, the job ends with a notice and
+# publishes nothing.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  # Needed to mint the OIDC token that signs the npm provenance statement.
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check for the npm token
+        id: token
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::notice title=Publish skipped::The NPM_TOKEN repository secret is not set, so nothing was published. Add it under Settings > Secrets and variables > Actions and push the tag again."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+
+      - name: Set up Node.js
+        if: steps.token.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Check the tag matches package.json
+        if: steps.token.outputs.present == 'true'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - name: Install, lint, test and build
+        if: steps.token.outputs.present == 'true'
+        run: |
+          npm ci
+          npm run lint
+          timeout 600 npm test
+          npm run build
+
+      - name: Publish with provenance
+        if: steps.token.outputs.present == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Lets the n8n-node prerelease guard (prepublishOnly) allow this publish.
+          RELEASE_MODE: 'true'
+        run: npm publish --provenance --access public
