@@ -347,7 +347,7 @@ export const sessionFields: INodeProperties[] = [
 				type: 'json',
 				default: '[]',
 				description:
-					'Only for Resubmitted: array of {"node_ID": "...", "feature": "..."} objects naming the workflow steps to redo',
+					'Only for Resubmitted: array of {"node_id": "...", "feature": "..."} objects naming the workflow steps to redo',
 			},
 		],
 	},
