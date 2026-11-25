@@ -161,7 +161,7 @@ export class DiditTrigger implements INodeType {
 						delete staticData.webhookSecret;
 						return false;
 					}
-					if (error instanceof NodeApiError) throw error;
+					// Hands back an error the request helper already wrapped unchanged.
 					throw new NodeApiError(this.getNode(), error as JsonObject);
 				}
 			},
