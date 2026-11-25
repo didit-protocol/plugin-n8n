@@ -45,4 +45,6 @@ jobs:
       - name: n8n community package scan
         run: |
           npm pack
-          timeout 600 npx --yes @n8n/scan-community-package@0.45.0 ./n8n-nodes-didit-*.tgz
+          mkdir -p "$RUNNER_TEMP/scan"
+          tar -xzf n8n-nodes-didit-*.tgz -C "$RUNNER_TEMP/scan"
+          timeout 600 npx --yes @n8n/scan-community-package@0.45.0 "$RUNNER_TEMP/scan/package"
