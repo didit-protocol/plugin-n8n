@@ -432,29 +432,116 @@ describe('Didit node operations', () => {
 		});
 	});
 
-	it('load options: workflows skip archived ones and mark the default', async () => {
+	it('load options: workflows show the latest published version, not a draft', async () => {
 		const { ctx } = fakeContext({
 			params: {},
 			respond: [
 				{
-					count: 2,
+					count: 4,
 					next: null,
 					results: [
-						{
-							workflow_id: 'a',
-							workflow_label: 'Standard KYC',
-							is_default: true,
-							features: 'OCR + LIVENESS',
-						},
-						{ workflow_id: 'b', workflow_label: 'Old', is_archived: true },
+						{ workflow_id: 'a', workflow_label: 'KYC draft', version: 3, status: 'draft', features: 'OCR + AML' },
+						{ workflow_id: 'a', workflow_label: 'KYC', version: 2, status: 'published', features: 'OCR + LIVENESS', is_default: true },
+						{ workflow_id: 'a', workflow_label: 'KYC old', version: 1, status: 'published', features: 'OCR' },
+						{ workflow_id: 'c', workflow_label: 'Never published', version: 1, status: 'draft' },
 					],
 				},
 			],
 		});
 		const options = await new Didit().methods.loadOptions.getWorkflows.call(ctx);
-		expect(options).toEqual([
-			{ name: 'Standard KYC (default)', value: 'a', description: 'OCR + LIVENESS' },
-		]);
+		expect(options).toEqual([{ name: 'KYC (default)', value: 'a', description: 'OCR + LIVENESS' }]);
+	});
+
+	it('session: return all follows next past a count capped at 100', async () => {
+		const rows = (n: number, from: number) =>
+			Array.from({ length: n }, (_, k) => ({ session_id: `s-${from + k}`, session_kind: 'business' }));
+		const { requests, output } = await run(
+			{ resource: 'session', operation: 'getAll', returnAll: true, filters: { session_kind: 'business' } },
+			[
+				{ count: 100, next: `${BASE}/v3/sessions/?limit=100&offset=100&session_kind=business`, results: rows(100, 0) },
+				{ count: 100, next: null, results: rows(30, 100) },
+			],
+		);
+		expect(requests.map((r) => r.qs?.offset)).toEqual([0, 100]);
+		expect(output).toHaveLength(130);
+		expect(output[129].json.session_id).toBe('s-129');
+	});
+
+	it('session: return all with both kinds lists KYC and KYB separately', async () => {
+		const { requests, output } = await run(
+			{ resource: 'session', operation: 'getAll', returnAll: true, filters: { session_kind: 'all' } },
+			[
+				{ count: 1, next: null, results: [{ session_id: 'u-1', session_kind: 'user' }] },
+				{ count: 2, next: null, results: [{ session_id: 'b-1' }, { session_id: 'b-2' }] },
+			],
+		);
+		expect(requests.map((r) => r.qs?.session_kind)).toEqual(['user', 'business']);
+		expect(output.map((o) => o.json.session_id)).toEqual(['u-1', 'b-1', 'b-2']);
+	});
+
+	it('session: create refuses a link lifetime outside 1 hour to 28 days', async () => {
+		for (const seconds of [900, 2419201, 3600.5]) {
+			const fake = fakeContext({
+				params: {
+					resource: 'session',
+					operation: 'create',
+					workflowId: 'wf',
+					vendorData: '',
+					additionalFields: { session_expiration_time: seconds },
+				},
+				respond: [],
+			});
+			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/from 3600 \(1 hour\) to 2419200/);
+			expect(fake.requests).toHaveLength(0);
+		}
+		const { requests } = await run(
+			{
+				resource: 'session',
+				operation: 'create',
+				workflowId: 'wf',
+				vendorData: '',
+				additionalFields: { session_expiration_time: '3600' },
+			},
+			[fixture('session-create')],
+		);
+		expect(requests[0].body).toMatchObject({ session_expiration_time: 3600 });
+	});
+
+	const txn = (extra: IDataObject) => ({
+		resource: 'transaction',
+		operation: 'create',
+		transactionId: 'txn-2',
+		category: 'travel_rule',
+		direction: 'outbound',
+		amount: '0.000125000000000001',
+		currency: 'BTC',
+		subjectVendorData: 'u',
+		subjectFullName: 'Jane Doe',
+		additionalFields: {},
+		...extra,
+	});
+
+	it('transaction: sends the amount exactly and forwards Travel Rule details', async () => {
+		const { requests } = await run(
+			txn({ additionalFields: { travel_rule_details: '{"status":"AWAITING_COUNTERPARTY"}' } }),
+			[fixture('transaction-create')],
+		);
+		const body = requests[0].body as IDataObject;
+		expect((body.transaction_details as IDataObject).amount).toBe('0.000125000000000001');
+		expect(body.travel_rule_details).toEqual({ status: 'AWAITING_COUNTERPARTY' });
+	});
+
+	it('transaction: rejects a malformed amount or Travel Rule details without a status', async () => {
+		for (const params of [
+			txn({ amount: '-5' }),
+			txn({ amount: '1e5' }),
+			txn({ amount: '0.0000000000000000001' }),
+			txn({ additionalFields: { travel_rule_details: '{"originator_data":{}}' } }),
+		]) {
+			const fake = fakeContext({ params, respond: [] });
+			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/Amount must be|must include a status/);
+			expect(fake.requests).toHaveLength(0);
+		}
 	});
 
 	it('load options: lists', async () => {
@@ -581,6 +668,10 @@ describe('Didit API credential', () => {
 			properties: { headers: { 'x-api-key': '={{$credentials.apiKey}}' } },
 		});
 		expect(credential.test.request.url).toBe('/v3/workflows/');
+		expect(credential.test.request.baseURL).toMatch(/^=\{\{"https:\/\/" \+/);
+		const rules = (credential.test.rules ?? []) as Array<{ properties: { value: number; message: string } }>;
+		expect(rules.find((r) => r.properties.value === 401)?.properties.message).toMatch(/wrong, revoked or expired/);
+		expect(rules.find((r) => r.properties.value === 403)?.properties.message).toMatch(/accepted this API key/);
 		expect(credential.properties.find((p) => p.name === 'apiKey')?.typeOptions?.password).toBe(
 			true,
 		);
