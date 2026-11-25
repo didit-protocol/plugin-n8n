@@ -242,7 +242,7 @@ const cases: Case[] = [
 			transactionId: 'txn-001',
 			category: 'finance',
 			direction: 'outbound',
-			amount: 250.5,
+			amount: '250.5',
 			currency: 'EUR',
 			subjectVendorData: 'user-12345',
 			subjectFullName: 'Jane Doe',
@@ -257,7 +257,7 @@ const cases: Case[] = [
 			transaction_at: '2026-11-20T10:00:00.000Z',
 			transaction_details: {
 				direction: 'outbound',
-				amount: 250.5,
+				amount: '250.5',
 				currency: 'EUR',
 				action_type: 'withdrawal',
 			},
@@ -472,7 +472,43 @@ describe('Didit node errors', () => {
 			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION, include: [] }, [
 				error,
 			]),
-		).rejects.toThrow(/API key is wrong, revoked or expired/);
+		).rejects.toMatchObject({
+			message: 'Didit: This API key has expired.',
+			description: expect.stringMatching(/API key is wrong, revoked or expired/),
+		});
+	});
+
+	it('a forbidden response keeps Didit’s own reason and code', async () => {
+		const error = httpError(403, {
+			detail: 'Not enough credits for a registry search.',
+			code: 'insufficient_credits',
+		});
+		const { output } = await run(
+			{ resource: 'kyb', operation: 'search', countryCode: 'GB', searchBy: 'name', searchValue: 'Acme' },
+			[error],
+			true,
+		);
+		expect(output[0].json.error).toBe(
+			'Didit: Not enough credits for a registry search. (insufficient_credits)',
+		);
+	});
+
+	it('falls back to the status explanation when Didit gives no reason', async () => {
+		await expect(
+			run({ resource: 'session', operation: 'getDecision', sessionId: SESSION }, [
+				httpError(403, {}),
+			]),
+		).rejects.toThrow(/no access to this resource/);
+	});
+
+	it('refuses a plain http API address before sending the key', async () => {
+		const fake = fakeContext({
+			params: { resource: 'transaction', operation: 'get', transactionUuid: 'x' },
+			respond: [{}],
+			credentials: { apiKey: 'test-api-key', baseUrl: 'http://verification.didit.me' },
+		});
+		await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/must start with https:\/\//);
+		expect(fake.requests).toHaveLength(0);
 	});
 
 	it('not found and rate limit are explained', async () => {
