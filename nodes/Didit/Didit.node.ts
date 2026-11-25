@@ -5,7 +5,7 @@ import type {
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { resourceHandlers } from './actions';
 import {
@@ -34,7 +34,7 @@ export class Didit implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Didit',
 		name: 'didit',
-		icon: 'file:didit.svg',
+		icon: { light: 'file:didit.svg', dark: 'file:didit.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
@@ -99,7 +99,9 @@ export class Didit implements INodeType {
 				const operation = this.getNodeParameter('operation', i) as string;
 				const handler = resourceHandlers[resource];
 				if (!handler) {
-					throw new NodeOperationError(this.getNode(), `Unknown resource: ${resource}`, { itemIndex: i });
+					throw new NodeOperationError(this.getNode(), `Unknown resource: ${resource}`, {
+						itemIndex: i,
+					});
 				}
 				const result = await handler(this, operation, i);
 				if (result && typeof result === 'object' && 'binary' in result && 'json' in result) {
@@ -117,7 +119,8 @@ export class Didit implements INodeType {
 					returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
 					continue;
 				}
-				throw error;
+				if (error instanceof NodeApiError || error instanceof NodeOperationError) throw error;
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 

@@ -36,7 +36,8 @@ export const transactionFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'Didit UUID of the transaction (the uuid returned by Create), not your own transaction ID',
+		description:
+			'Didit UUID of the transaction (the uuid returned by Create), not your own transaction ID',
 		displayOptions: { show: { resource: ['transaction'], operation: ['get'] } },
 	},
 	{

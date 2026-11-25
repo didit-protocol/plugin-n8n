@@ -11,7 +11,11 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
-export type DiditContext = IExecuteFunctions | ILoadOptionsFunctions | IHookFunctions | IWebhookFunctions;
+export type DiditContext =
+	| IExecuteFunctions
+	| ILoadOptionsFunctions
+	| IHookFunctions
+	| IWebhookFunctions;
 
 export const DEFAULT_BASE_URL = 'https://verification.didit.me';
 
@@ -96,15 +100,11 @@ export async function diditApiRequest<T = IDataObject>(
 	} catch (error) {
 		const status = errorStatus(error as JsonObject);
 		const message = describeHttpStatus(status);
-		throw new NodeApiError(
-			this.getNode(),
-			error as JsonObject,
-			{
-				...(message ? { message } : {}),
-				...(status ? { httpCode: String(status) } : {}),
-				...(options.itemIndex !== undefined ? { itemIndex: options.itemIndex } : {}),
-			},
-		);
+		throw new NodeApiError(this.getNode(), error as JsonObject, {
+			...(message ? { message } : {}),
+			...(status ? { httpCode: String(status) } : {}),
+			...(options.itemIndex !== undefined ? { itemIndex: options.itemIndex } : {}),
+		});
 	}
 }
 

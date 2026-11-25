@@ -19,7 +19,8 @@ export const kybOperations: INodeProperties[] = [
 			{
 				name: 'Select Company',
 				value: 'select',
-				description: 'Fetch the registry record of a search result and create a business verification',
+				description:
+					'Fetch the registry record of a search result and create a business verification',
 				action: 'Select a registry search result',
 			},
 		],

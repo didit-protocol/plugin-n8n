@@ -7,7 +7,7 @@ import type {
 	IWebhookResponseData,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { diditApiRequest } from '../Didit/GenericFunctions';
 import { isDuplicateEvent, verifyDiditSignature, type SeenEvents } from './signature';
@@ -27,7 +27,11 @@ function isNotFound(error: unknown): boolean {
 	return String(e?.httpCode ?? '') === '404';
 }
 
-function respond(context: IWebhookFunctions, status: number, message: string): IWebhookResponseData {
+function respond(
+	context: IWebhookFunctions,
+	status: number,
+	message: string,
+): IWebhookResponseData {
 	const res = context.getResponseObject();
 	res.status(status).json({ message });
 	return { noWebhookResponse: true };
@@ -37,11 +41,12 @@ export class DiditTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Didit Trigger',
 		name: 'diditTrigger',
-		icon: 'file:didit.svg',
+		icon: { light: 'file:didit.svg', dark: 'file:didit.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ")}}',
-		description: 'Starts the workflow when Didit sends a verification, monitoring or transaction event',
+		description:
+			'Starts the workflow when Didit sends a verification, monitoring or transaction event',
 		defaults: { name: 'Didit Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -82,17 +87,20 @@ export class DiditTrigger implements INodeType {
 					{
 						name: 'Session Data Updated',
 						value: 'data.updated',
-						description: 'Data of a session changed, for example after a review or an ongoing monitoring update',
+						description:
+							'Data of a session changed, for example after a review or an ongoing monitoring update',
 					},
 					{
 						name: 'Session Status Updated',
 						value: 'status.updated',
-						description: 'A verification session changed status (approved, declined, in review and so on)',
+						description:
+							'A verification session changed status (approved, declined, in review and so on)',
 					},
 					{
 						name: 'Transaction Created',
 						value: 'transaction.created',
-						description: 'A transaction was submitted to transaction monitoring (live applications only)',
+						description:
+							'A transaction was submitted to transaction monitoring (live applications only)',
 					},
 					{
 						name: 'Transaction Status Updated',
@@ -130,7 +138,11 @@ export class DiditTrigger implements INodeType {
 					const same =
 						destination.url === this.getNodeWebhookUrl('default') &&
 						JSON.stringify(events) === JSON.stringify(subscribed);
-					if (same && typeof destination.secret_shared_key === 'string' && destination.secret_shared_key) {
+					if (
+						same &&
+						typeof destination.secret_shared_key === 'string' &&
+						destination.secret_shared_key
+					) {
 						staticData.webhookSecret = destination.secret_shared_key;
 					}
 					if (!same) {
@@ -149,7 +161,8 @@ export class DiditTrigger implements INodeType {
 						delete staticData.webhookSecret;
 						return false;
 					}
-					throw error;
+					if (error instanceof NodeApiError) throw error;
+					throw new NodeApiError(this.getNode(), error as JsonObject);
 				}
 			},
 
@@ -174,7 +187,10 @@ export class DiditTrigger implements INodeType {
 					subscribed_events: events,
 				})) as IDataObject;
 				if (!destination.uuid || !destination.secret_shared_key) {
-					throw new NodeOperationError(this.getNode(), 'Didit did not return the webhook destination and its secret');
+					throw new NodeOperationError(
+						this.getNode(),
+						'Didit did not return the webhook destination and its secret',
+					);
 				}
 				const staticData = this.getWorkflowStaticData('node') as TriggerStaticData;
 				staticData.destinationId = String(destination.uuid);

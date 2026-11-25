@@ -49,7 +49,11 @@ export const bankFields: INodeProperties[] = [
 		default: 'one_time',
 		options: [
 			{ name: 'One Time', value: 'one_time', description: 'Read the data once' },
-			{ name: 'Ongoing', value: 'ongoing', description: 'Keep access open to read the data again later' },
+			{
+				name: 'Ongoing',
+				value: 'ongoing',
+				description: 'Keep access open to read the data again later',
+			},
 		],
 		displayOptions: { show: { resource: ['bank'], operation: ['createLink'] } },
 	},
