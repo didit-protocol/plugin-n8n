@@ -22,7 +22,9 @@ In n8n, open **Settings > Community Nodes**, select **Install**, and enter `n8n-
 2. Copy the API key of the application you want n8n to use. Use a sandbox application while you build: sandbox checks return test results.
 3. In n8n, create a **Didit API** credential and paste the key. n8n tests it straight away.
 
-The key is sent in the `x-api-key` header. Keep **Base URL** at its default unless Didit gave you another API address. A key can be scoped in the Console (read or write per resource, some workflows only, an IP list): the node reports a missing permission in plain English.
+The key is sent in the `x-api-key` header, only over HTTPS: the node refuses a Base URL that does not start with `https://`. Keep **Base URL** at its default unless Didit gave you another API address.
+
+A key can be scoped in the Console (read or write per resource, some workflows only, an IP list). The credential test lists workflows: a wrong, revoked or expired key fails with that reason, and a valid key without access to workflows says so. You can save such a key and use it for the operations its access covers.
 
 ## Didit node: operations
 
@@ -40,7 +42,7 @@ The key is sent in the `x-api-key` header. Keep **Base URL** at its default unle
 
 ### Sessions follow your Didit workflows
 
-**Session > Create** lists the workflows of your Didit application. The checks a session runs (ID document, liveness, face match, AML, proof of address, phone, email, database validation, KYB and so on) are the ones you configured for that workflow in the Console, so the node stays in step with the Console without extra setup. **Get Decision** and the trigger return every check's result.
+**Session > Create** lists the workflows of your Didit application, each at its latest published version (the version a new session runs; drafts are not listed). The checks a session runs (ID document, liveness, face match, AML, proof of address, phone, email, database validation, KYB and so on) are the ones you configured for that workflow in the Console, so the node stays in step with the Console without extra setup. **Get Decision** and the trigger return every check's result.
 
 The create operation returns the verification `url`: send it to the user, or let Didit email it (**Send Notification Email**).
 
@@ -48,9 +50,11 @@ The create operation returns the verification `url`: send it to the user, or let
 
 **Session > Delete** deletes the session with its images, extracted data and results, and its face data. Turn on **Erase All Face Data of This User** to also erase every face template Didit holds for that person.
 
+Deleting a business (KYB) session also deletes every KYC and KYB verification that session created for its key people and corporate owners, whatever the face data setting.
+
 ### Errors
 
-The node translates Didit's answers into plain English: a wrong, revoked or expired key, a key without access, a resource that does not exist, the rate limit, or Didit being temporarily unavailable. With **Settings > On Error > Continue**, a failed item is returned with its error and the other items keep going.
+The node shows Didit's own reason and code when the answer carries one (for example `insufficient_credits`), and otherwise explains the status in plain English: a wrong, revoked or expired key, a key without access, a resource that does not exist, the rate limit, or Didit being temporarily unavailable. With **Settings > On Error > Continue**, a failed item is returned with its error and the other items keep going.
 
 ## Didit Trigger
 
@@ -68,15 +72,23 @@ The trigger starts a workflow when Didit sends an event:
 
 **Your n8n instance must be reachable over HTTPS.** Didit sends events only to public HTTPS addresses. On a self-hosted instance, set the `WEBHOOK_URL` environment variable to its public HTTPS address.
 
-**Every delivery is verified.** The trigger checks the `X-Signature-V2` signature (or `X-Signature` over the raw body) with the destination's secret, accepts the previous secret for the 24 hours after a rotation in the Console, and rejects deliveries older than 5 minutes. A delivery that fails the check gets `401` and does not start the workflow. If Didit retries or you resend an event, the workflow runs once per `event_id`.
+If the destination is disabled, set to another payload version or subscribed to other events, activating the workflow replaces it. The trigger never changes or deletes a destination registered for another address, for example by a copy of this workflow on another n8n instance. If Didit cannot delete the destination when you deactivate the workflow, n8n reports the error.
+
+**Every delivery is verified.** The trigger checks the `X-Signature-V2` signature (or `X-Signature` over the raw body) with the destination's signing key, and accepts the previous key's signature for the 24 hours after a rotation in the Console. The signed `timestamp` in the body must equal `X-Timestamp` and be at most 5 minutes old, so an old delivery cannot be replayed. A delivery that fails the check gets `401` and does not start the workflow. When the trigger cannot look up the signing key, it answers `503`, and Didit retries the delivery.
+
+The signing key is never stored in the workflow. The trigger keeps it in memory, reads it again from Didit at least every 10 minutes, and does not look it up more than once a minute.
+
+**Repeated events.** A retried or resent event (same `event_id`) starts the workflow once within one n8n process, for 24 hours. The record is kept in memory: it does not survive a restart and is not shared between n8n webhook processes in queue mode. Make the actions after the trigger safe to run twice for one `event_id`.
 
 ## Example workflows
 
 Import them from **Workflows > Import from File**, then pick your Didit credential and workflow in each Didit node.
 
-- [`examples/kyc-on-form-submit.json`](examples/kyc-on-form-submit.json): an n8n form creates a verification session and Didit emails the link; the Didit Trigger routes the decision (approved, declined).
+- [`examples/kyc-on-form-submit.json`](examples/kyc-on-form-submit.json): an n8n form creates a verification session and Didit emails the link. When the Didit Trigger reports a change, the workflow re-reads the session's current decision, keeps only sessions this form created, and routes the result (approved, declined). Save the `session_id` with the account in your own store where the template shows it.
 - [`examples/aml-screen-new-crm-contact.json`](examples/aml-screen-new-crm-contact.json): a new contact posted by your CRM is screened and kept under ongoing monitoring; hits go to compliance review.
-- [`examples/kyb-new-business-account.json`](examples/kyb-new-business-account.json): a new business account is looked up in its country's company registry by registration number and the registry record is fetched.
+- [`examples/kyb-new-business-account.json`](examples/kyb-new-business-account.json): a new business account is looked up in its country's company registry by registration number and the registry record is fetched. For a US company, send the state as `country_code`, such as `US-CA`.
+
+The two templates started by a webhook accept only requests carrying a secret header. Create a **Header Auth** credential for each with a long random value, and have your CRM or app send it. They cannot be activated until you do.
 
 ## Compatibility
 

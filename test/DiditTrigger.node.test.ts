@@ -137,7 +137,12 @@ describe('Didit Trigger webhook lifecycle', () => {
 		const fake = fakeContext({
 			params: { events: ['status.updated'] },
 			respond: [destination()],
-			staticData: { destinationId: 'dest-1', webhookSecret: SECRET, secretCheckedAt: NOW, seenEvents: {} },
+			staticData: {
+				destinationId: 'dest-1',
+				webhookSecret: SECRET,
+				secretCheckedAt: NOW,
+				seenEvents: {},
+			},
 		});
 		await expect(hooks.checkExists.call(fake.ctx)).resolves.toBe(true);
 		expect(fake.staticData).toEqual(registered());
@@ -195,8 +200,11 @@ describe('Didit Trigger webhook lifecycle', () => {
 
 describe('Didit Trigger deliveries', () => {
 	const trigger = new DiditTrigger();
-	const deliver = (request: ReturnType<typeof signedDelivery>, respond: unknown[] = [], events = ['status.updated']) =>
-		fakeContext({ params: { events }, request, staticData: registered(), respond });
+	const deliver = (
+		request: ReturnType<typeof signedDelivery>,
+		respond: unknown[] = [],
+		events = ['status.updated'],
+	) => fakeContext({ params: { events }, request, staticData: registered(), respond });
 
 	it('looks the key up once, then starts the workflow from cache', async () => {
 		const first = deliver(signedDelivery(statusEvent), [{ secret_shared_key: SECRET }]);
@@ -217,7 +225,9 @@ describe('Didit Trigger deliveries', () => {
 
 		// Didit re-signs a retry with a fresh timestamp but keeps event_id.
 		vi.setSystemTime((NOW + 60) * 1000);
-		const replay = deliver(signedDelivery({ ...statusEvent, timestamp: NOW + 60 }, SECRET, NOW + 60));
+		const replay = deliver(
+			signedDelivery({ ...statusEvent, timestamp: NOW + 60 }, SECRET, NOW + 60),
+		);
 		const result = await trigger.webhook.call(replay.ctx);
 		expect(result.workflowData).toBeUndefined();
 		expect(replay.ctx.response).toEqual({
@@ -252,7 +262,9 @@ describe('Didit Trigger deliveries', () => {
 
 	it('answers 401 to bad signatures and looks the key up at most once a minute', async () => {
 		signingKeys.set('dest-1', SECRET, NOW - 120);
-		const first = deliver(signedDelivery(statusEvent, 'forged-secret'), [{ secret_shared_key: SECRET }]);
+		const first = deliver(signedDelivery(statusEvent, 'forged-secret'), [
+			{ secret_shared_key: SECRET },
+		]);
 		expect((await trigger.webhook.call(first.ctx)).workflowData).toBeUndefined();
 		expect(first.ctx.response.status).toBe(401);
 		expect(first.requests).toHaveLength(1);
@@ -345,7 +357,11 @@ describe('Didit Trigger deliveries', () => {
 			status: 'IN_REVIEW',
 		};
 		for (const event of [monitoring, alert]) {
-			const fake = deliver(signedDelivery(event), [], ['data.updated', 'transaction.status.updated']);
+			const fake = deliver(
+				signedDelivery(event),
+				[],
+				['data.updated', 'transaction.status.updated'],
+			);
 			const result = await trigger.webhook.call(fake.ctx);
 			expect(result.workflowData?.[0][0].json).toEqual(event);
 		}

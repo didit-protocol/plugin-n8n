@@ -166,7 +166,9 @@ export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 	if (!v2 && !v2Previous && !raw && !rawPrevious)
 		return { valid: false, reason: 'missing-signature' };
 
-	let match: { method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous'; payload: Record<string, unknown> } | undefined;
+	let match:
+		| { method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous'; payload: Record<string, unknown> }
+		| undefined;
 	if ((v2 || v2Previous) && isRecord(body)) {
 		let canonical: string | undefined;
 		try {

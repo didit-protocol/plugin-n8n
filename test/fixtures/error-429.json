@@ -1,8 +1,8 @@
 {
-  "detail": "GET request rate limit exceeded. You can make up to 600 requests per minute.",
-  "reference": "RL-00000000000040008000000000000001",
-  "limit": 600,
-  "remaining": 0,
-  "reset": 1794358860,
-  "window_seconds": 60
+	"detail": "GET request rate limit exceeded. You can make up to 600 requests per minute.",
+	"reference": "RL-00000000000040008000000000000001",
+	"limit": 600,
+	"remaining": 0,
+	"reset": 1794358860,
+	"window_seconds": 60
 }

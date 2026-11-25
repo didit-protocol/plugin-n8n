@@ -71,7 +71,11 @@ describe('canonical JSON', () => {
 	});
 
 	it('orders keys by code point, not UTF-16 unit', () => {
-		expect(['\u{1F600}', '\uFFFD', 'a'].sort(compareCodePoints)).toEqual(['a', '\uFFFD', '\u{1F600}']);
+		expect(['\u{1F600}', '\uFFFD', 'a'].sort(compareCodePoints)).toEqual([
+			'a',
+			'\uFFFD',
+			'\u{1F600}',
+		]);
 	});
 });
 

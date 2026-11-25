@@ -169,7 +169,11 @@ export class DiditTrigger implements INodeType {
 				}
 				let destination: IDataObject;
 				try {
-					destination = (await diditApiRequest.call(this, 'GET', destinationPath(id))) as IDataObject;
+					destination = (await diditApiRequest.call(
+						this,
+						'GET',
+						destinationPath(id),
+					)) as IDataObject;
 				} catch (error) {
 					if (isNotFound(error)) {
 						forget(staticData);
@@ -222,7 +226,10 @@ export class DiditTrigger implements INodeType {
 					subscribed_events: events,
 				})) as IDataObject;
 				if (!destination.uuid) {
-					throw new NodeOperationError(this.getNode(), 'Didit did not return the webhook destination');
+					throw new NodeOperationError(
+						this.getNode(),
+						'Didit did not return the webhook destination',
+					);
 				}
 				const staticData = staticDataOf(this);
 				staticData.destinationId = String(destination.uuid);
@@ -270,7 +277,11 @@ export class DiditTrigger implements INodeType {
 		const staticData = this.getWorkflowStaticData('node') as TriggerStaticData;
 		const id = staticData.destinationId;
 		if (!id) {
-			return respond(this, 503, 'This trigger has no Didit webhook destination yet; try again later');
+			return respond(
+				this,
+				503,
+				'This trigger has no Didit webhook destination yet; try again later',
+			);
 		}
 		const req = this.getRequestObject();
 		const body = this.getBodyData() as IDataObject;
@@ -278,7 +289,11 @@ export class DiditTrigger implements INodeType {
 		const now = Math.floor(Date.now() / 1000);
 
 		const fetchKey = async () => {
-			const destination = (await diditApiRequest.call(this, 'GET', destinationPath(id))) as IDataObject;
+			const destination = (await diditApiRequest.call(
+				this,
+				'GET',
+				destinationPath(id),
+			)) as IDataObject;
 			return typeof destination.secret_shared_key === 'string' ? destination.secret_shared_key : '';
 		};
 		const verify = (secret: string) =>
@@ -300,7 +315,12 @@ export class DiditTrigger implements INodeType {
 		let result = verify(secret);
 		// The key may have been rotated in the Business Console since it was cached: look it up again,
 		// at most once a minute per destination however many deliveries fail.
-		if (!result.valid && result.reason === 'mismatch' && !refreshed && signingKeys.mayRefresh(id, now)) {
+		if (
+			!result.valid &&
+			result.reason === 'mismatch' &&
+			!refreshed &&
+			signingKeys.mayRefresh(id, now)
+		) {
 			try {
 				result = verify(await signingKeys.refresh(id, now, fetchKey));
 			} catch {

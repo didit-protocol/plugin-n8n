@@ -53,7 +53,8 @@ export class SigningKeyCache {
 		const entry = this.entries.get(id) ?? { fetchedAt: 0, attemptedAt: -Infinity };
 		this.entries.set(id, entry);
 		if (entry.inflight) return await entry.inflight;
-		if (now - entry.attemptedAt < this.minRefreshIntervalSeconds) throw new RefreshNotAllowedError();
+		if (now - entry.attemptedAt < this.minRefreshIntervalSeconds)
+			throw new RefreshNotAllowedError();
 		entry.attemptedAt = now;
 		entry.inflight = (async () => {
 			const secret = await fetchKey();

@@ -440,9 +440,28 @@ describe('Didit node operations', () => {
 					count: 4,
 					next: null,
 					results: [
-						{ workflow_id: 'a', workflow_label: 'KYC draft', version: 3, status: 'draft', features: 'OCR + AML' },
-						{ workflow_id: 'a', workflow_label: 'KYC', version: 2, status: 'published', features: 'OCR + LIVENESS', is_default: true },
-						{ workflow_id: 'a', workflow_label: 'KYC old', version: 1, status: 'published', features: 'OCR' },
+						{
+							workflow_id: 'a',
+							workflow_label: 'KYC draft',
+							version: 3,
+							status: 'draft',
+							features: 'OCR + AML',
+						},
+						{
+							workflow_id: 'a',
+							workflow_label: 'KYC',
+							version: 2,
+							status: 'published',
+							features: 'OCR + LIVENESS',
+							is_default: true,
+						},
+						{
+							workflow_id: 'a',
+							workflow_label: 'KYC old',
+							version: 1,
+							status: 'published',
+							features: 'OCR',
+						},
 						{ workflow_id: 'c', workflow_label: 'Never published', version: 1, status: 'draft' },
 					],
 				},
@@ -454,11 +473,23 @@ describe('Didit node operations', () => {
 
 	it('session: return all follows next past a count capped at 100', async () => {
 		const rows = (n: number, from: number) =>
-			Array.from({ length: n }, (_, k) => ({ session_id: `s-${from + k}`, session_kind: 'business' }));
+			Array.from({ length: n }, (_, k) => ({
+				session_id: `s-${from + k}`,
+				session_kind: 'business',
+			}));
 		const { requests, output } = await run(
-			{ resource: 'session', operation: 'getAll', returnAll: true, filters: { session_kind: 'business' } },
+			{
+				resource: 'session',
+				operation: 'getAll',
+				returnAll: true,
+				filters: { session_kind: 'business' },
+			},
 			[
-				{ count: 100, next: `${BASE}/v3/sessions/?limit=100&offset=100&session_kind=business`, results: rows(100, 0) },
+				{
+					count: 100,
+					next: `${BASE}/v3/sessions/?limit=100&offset=100&session_kind=business`,
+					results: rows(100, 0),
+				},
 				{ count: 100, next: null, results: rows(30, 100) },
 			],
 		);
@@ -469,7 +500,12 @@ describe('Didit node operations', () => {
 
 	it('session: return all with both kinds lists KYC and KYB separately', async () => {
 		const { requests, output } = await run(
-			{ resource: 'session', operation: 'getAll', returnAll: true, filters: { session_kind: 'all' } },
+			{
+				resource: 'session',
+				operation: 'getAll',
+				returnAll: true,
+				filters: { session_kind: 'all' },
+			},
 			[
 				{ count: 1, next: null, results: [{ session_id: 'u-1', session_kind: 'user' }] },
 				{ count: 2, next: null, results: [{ session_id: 'b-1' }, { session_id: 'b-2' }] },
@@ -491,7 +527,9 @@ describe('Didit node operations', () => {
 				},
 				respond: [],
 			});
-			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/from 3600 \(1 hour\) to 2419200/);
+			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(
+				/from 3600 \(1 hour\) to 2419200/,
+			);
 			expect(fake.requests).toHaveLength(0);
 		}
 		const { requests } = await run(
@@ -539,7 +577,9 @@ describe('Didit node operations', () => {
 			txn({ additionalFields: { travel_rule_details: '{"originator_data":{}}' } }),
 		]) {
 			const fake = fakeContext({ params, respond: [] });
-			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(/Amount must be|must include a status/);
+			await expect(new Didit().execute.call(fake.ctx)).rejects.toThrow(
+				/Amount must be|must include a status/,
+			);
 			expect(fake.requests).toHaveLength(0);
 		}
 	});
@@ -571,7 +611,13 @@ describe('Didit node errors', () => {
 			code: 'insufficient_credits',
 		});
 		const { output } = await run(
-			{ resource: 'kyb', operation: 'search', countryCode: 'GB', searchBy: 'name', searchValue: 'Acme' },
+			{
+				resource: 'kyb',
+				operation: 'search',
+				countryCode: 'GB',
+				searchBy: 'name',
+				searchValue: 'Acme',
+			},
 			[error],
 			true,
 		);
@@ -669,9 +715,15 @@ describe('Didit API credential', () => {
 		});
 		expect(credential.test.request.url).toBe('/v3/workflows/');
 		expect(credential.test.request.baseURL).toMatch(/^=\{\{"https:\/\/" \+/);
-		const rules = (credential.test.rules ?? []) as Array<{ properties: { value: number; message: string } }>;
-		expect(rules.find((r) => r.properties.value === 401)?.properties.message).toMatch(/wrong, revoked or expired/);
-		expect(rules.find((r) => r.properties.value === 403)?.properties.message).toMatch(/accepted this API key/);
+		const rules = (credential.test.rules ?? []) as Array<{
+			properties: { value: number; message: string };
+		}>;
+		expect(rules.find((r) => r.properties.value === 401)?.properties.message).toMatch(
+			/wrong, revoked or expired/,
+		);
+		expect(rules.find((r) => r.properties.value === 403)?.properties.message).toMatch(
+			/accepted this API key/,
+		);
 		expect(credential.properties.find((p) => p.name === 'apiKey')?.typeOptions?.password).toBe(
 			true,
 		);
