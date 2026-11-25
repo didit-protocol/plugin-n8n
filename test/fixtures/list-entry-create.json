@@ -1,13 +1,13 @@
 {
-	"uuid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-	"value": "+14155552671",
-	"display_label": "",
-	"comment": "Reported fraud",
-	"added_by": "api",
-	"reference_session_id": null,
-	"reference_session_number": null,
-	"reference_session_type": null,
-	"reference_object_uuid": null,
-	"metadata": null,
-	"created_at": "2026-10-12T10:04:51.220391Z"
+  "uuid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "value": "+14155552671",
+  "display_label": "",
+  "comment": "Reported fraud",
+  "added_by": "api",
+  "reference_session_id": null,
+  "reference_session_number": null,
+  "reference_session_type": null,
+  "reference_object_uuid": null,
+  "metadata": null,
+  "created_at": "2026-10-12T10:04:51.220391Z"
 }

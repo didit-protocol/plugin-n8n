@@ -1,24 +1,24 @@
 {
-	"account_id": "a71f0c2e-5d38-4b96-a1c4-3e9f8d2b7a10",
-	"balances": [
-		{
-			"type": "booked",
-			"iso_type": "CLBD",
-			"amount": "18250.34",
-			"currency": "EUR",
-			"reference_date": "2026-11-20",
-			"last_change_at": "2026-11-20T22:10:00Z",
-			"credit_limit_included": false
-		},
-		{
-			"type": "available",
-			"iso_type": "ITAV",
-			"amount": "17990.34",
-			"currency": "EUR",
-			"reference_date": "2026-11-21",
-			"last_change_at": "2026-11-21T11:58:00Z",
-			"credit_limit_included": false
-		}
-	],
-	"last_synced_at": "2026-11-21T12:04:40Z"
+  "account_id": "a71f0c2e-5d38-4b96-a1c4-3e9f8d2b7a10",
+  "balances": [
+    {
+      "type": "booked",
+      "iso_type": "CLBD",
+      "amount": "18250.34",
+      "currency": "EUR",
+      "reference_date": "2026-11-20",
+      "last_change_at": "2026-11-20T22:10:00Z",
+      "credit_limit_included": false
+    },
+    {
+      "type": "available",
+      "iso_type": "ITAV",
+      "amount": "17990.34",
+      "currency": "EUR",
+      "reference_date": "2026-11-21",
+      "last_change_at": "2026-11-21T11:58:00Z",
+      "credit_limit_included": false
+    }
+  ],
+  "last_synced_at": "2026-11-21T12:04:40Z"
 }

@@ -175,7 +175,8 @@ describe('verifyDiditSignature', () => {
 	});
 
 	it('rejects a signed body without a timestamp', () => {
-		const { timestamp: _omit, ...rest } = JSON.parse(rawBody) as Record<string, unknown>;
+		const rest = JSON.parse(rawBody) as Record<string, unknown>;
+		delete rest.timestamp;
 		const result = verifyDiditSignature({
 			headers: headers({ 'x-signature-v2': hmac(SIGNING_KEY, canonicalJson(rest)) }),
 			body: rest,

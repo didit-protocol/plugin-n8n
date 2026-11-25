@@ -164,14 +164,6 @@ export const transactionFields: INodeProperties[] = [
 				],
 			},
 			{
-				displayName: 'Travel Rule Details (JSON)',
-				name: 'travel_rule_details',
-				type: 'json',
-				default: '{}',
-				description:
-					'For the Travel Rule category: the travel_rule_details object (status, originator_data, beneficiary_data and so on) as described in the Didit API reference. Status is required.',
-			},
-			{
 				displayName: 'Time Zone',
 				name: 'time_zone',
 				type: 'string',
@@ -184,6 +176,14 @@ export const transactionFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'When the transaction happened. Defaults to now.',
+			},
+			{
+				displayName: 'Travel Rule Details (JSON)',
+				name: 'travel_rule_details',
+				type: 'json',
+				default: '{}',
+				description:
+					'For the Travel Rule category: the travel_rule_details object (status, originator_data, beneficiary_data and so on) as described in the Didit API reference. Status is required.',
 			},
 		],
 	},

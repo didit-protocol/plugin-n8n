@@ -1,28 +1,32 @@
 {
-	"id": "0b9c4f1e-6a2d-4e8b-9f31-7c5d2e1a8b40",
-	"mode": "connect",
-	"access": "ongoing",
-	"status": "created",
-	"url": "https://verify.didit.me/bank/link/example-link-token",
-	"client_token": "example-client-token",
-	"expires_at": "2026-11-21T13:00:00Z",
-	"connection_id": null,
-	"check_id": null,
-	"reused": false,
-	"error": null,
-	"quote": {
-		"id": "7a3e9c52-1d84-4b06-8f2a-c5e0b9d17a43",
-		"lines": [
-			{
-				"meter": "bank_data_connection_month",
-				"unit": "connection_month",
-				"price_usd": "0.9000"
-			}
-		],
-		"fallback_lines": null,
-		"total_usd": "0.9000",
-		"valid_until": "2026-11-21T13:00:00Z",
-		"scopes": ["accounts", "balances", "transactions"]
-	},
-	"vendor_data": "client-7731"
+  "id": "0b9c4f1e-6a2d-4e8b-9f31-7c5d2e1a8b40",
+  "mode": "connect",
+  "access": "ongoing",
+  "status": "created",
+  "url": "https://verify.didit.me/bank/link/example-link-token",
+  "client_token": "example-client-token",
+  "expires_at": "2026-11-21T13:00:00Z",
+  "connection_id": null,
+  "check_id": null,
+  "reused": false,
+  "error": null,
+  "quote": {
+    "id": "7a3e9c52-1d84-4b06-8f2a-c5e0b9d17a43",
+    "lines": [
+      {
+        "meter": "bank_data_connection_month",
+        "unit": "connection_month",
+        "price_usd": "0.9000"
+      }
+    ],
+    "fallback_lines": null,
+    "total_usd": "0.9000",
+    "valid_until": "2026-11-21T13:00:00Z",
+    "scopes": [
+      "accounts",
+      "balances",
+      "transactions"
+    ]
+  },
+  "vendor_data": "client-7731"
 }
