@@ -31,7 +31,8 @@ export class DiditApi implements ICredentialType {
 			name: 'baseUrl',
 			type: 'string',
 			default: 'https://verification.didit.me',
-			description: 'Leave the default unless Didit gave you another API address',
+			description:
+				'Leave the default unless Didit gave you another API address. It must start with https://: the key is never sent unencrypted.',
 		},
 	];
 
@@ -46,9 +47,29 @@ export class DiditApi implements ICredentialType {
 
 	test: ICredentialTestRequest = {
 		request: {
-			baseURL: '={{$credentials.baseUrl.replace(/\\/$/, "")}}',
+			// Always HTTPS: an http:// address is upgraded here and refused by the node, so the key never
+			// travels in clear text.
+			baseURL:
+				'={{"https://" + String($credentials.baseUrl || "https://verification.didit.me").trim().replace(/^[a-z]+:\\/\\//i, "").replace(/\\/+$/, "")}}',
 			url: '/v3/workflows/',
 			qs: { limit: 1 },
 		},
+		rules: [
+			{
+				type: 'responseCode',
+				properties: {
+					value: 401,
+					message: 'Didit refused this API key: it is wrong, revoked or expired',
+				},
+			},
+			{
+				type: 'responseCode',
+				properties: {
+					value: 403,
+					message:
+						'Didit accepted this API key, but the key cannot list workflows (a scoped key or an IP list). You can still save it and use it for the operations its access covers.',
+				},
+			},
+		],
 	};
 }
