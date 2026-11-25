@@ -92,6 +92,7 @@ export function fakeContext(options: {
 	webhookUrl?: string;
 	request?: { headers: Record<string, string>; rawBody?: Buffer; body?: unknown };
 	workflow?: { id?: string; name?: string };
+	credentials?: IDataObject;
 }): FakeContext {
 	const requests: IHttpRequestOptions[] = [];
 	const staticData = options.staticData ?? {};
@@ -115,7 +116,7 @@ export function fakeContext(options: {
 			return value;
 		},
 		getNode: () => NODE,
-		getCredentials: async () => CREDENTIALS,
+		getCredentials: async () => options.credentials ?? CREDENTIALS,
 		continueOnFail: () => options.continueOnFail ?? false,
 		getWorkflowStaticData: () => staticData,
 		getNodeWebhookUrl: () => options.webhookUrl ?? 'https://n8n.example.com/webhook/abc/webhook',

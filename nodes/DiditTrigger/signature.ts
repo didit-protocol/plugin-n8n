@@ -18,7 +18,12 @@ export interface VerifyInput {
 }
 
 export type VerifyResult =
-	| { valid: true; method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous' }
+	| {
+			valid: true;
+			method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous';
+			/** The payload the matching signature covers: pass on only this. */
+			payload: Record<string, unknown>;
+	  }
 	| {
 			valid: false;
 			reason:
@@ -26,36 +31,83 @@ export type VerifyResult =
 				| 'missing-timestamp'
 				| 'stale-timestamp'
 				| 'missing-signature'
-				| 'mismatch';
+				| 'mismatch'
+				| 'timestamp-mismatch';
 	  };
 
-/** Whole-valued floats are serialised by Didit as integers (100.0 -> 100). JSON.parse already does this in JS. */
-function shortenFloats(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(shortenFloats);
-	if (value !== null && typeof value === 'object') {
-		return Object.fromEntries(
-			Object.entries(value).map(([key, item]) => [key, shortenFloats(item)]),
-		);
+/**
+ * Orders strings by Unicode code point, as Python's `sort_keys=True` does. JavaScript's default sort
+ * compares UTF-16 code units, which puts characters above U+FFFF before U+E000..U+FFFF.
+ */
+export function compareCodePoints(a: string, b: string): number {
+	const length = Math.min(a.length, b.length);
+	for (let i = 0; i < length; i++) {
+		let x = a.charCodeAt(i);
+		let y = b.charCodeAt(i);
+		if (x === y) continue;
+		if (x >= 0xd800) x += x <= 0xdfff ? 0x2000 : -0x800;
+		if (y >= 0xd800) y += y <= 0xdfff ? 0x2000 : -0x800;
+		return x - y;
 	}
-	if (typeof value === 'number' && Number.isFinite(value) && value % 1 === 0)
-		return Math.trunc(value);
-	return value;
+	return a.length - b.length;
 }
 
-function sortKeys(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(sortKeys);
-	if (value !== null && typeof value === 'object') {
-		const sorted: Record<string, unknown> = {};
-		for (const key of Object.keys(value).sort())
-			sorted[key] = sortKeys((value as Record<string, unknown>)[key]);
-		return sorted;
-	}
-	return value;
+/**
+ * Writes a number as Python's json.dumps does after Didit's float normalisation: whole values as integers
+ * (every digit, never an exponent), others in Python's shortest repr (exponent below 1e-4, two-digit
+ * minimum exponent, as in 1e-05).
+ */
+function pythonNumber(value: number): string {
+	if (!Number.isFinite(value)) throw new Error('Non-finite number in webhook body');
+	if (Number.isInteger(value)) return BigInt(value).toString();
+	const [mantissa, exponentText] = value.toExponential().split('e');
+	const exponent = Number(exponentText);
+	if (exponent >= -4) return String(value);
+	const digits = String(Math.abs(exponent)).padStart(2, '0');
+	return `${mantissa}e-${digits}`;
 }
 
-/** Didit's X-Signature-V2 canonical form: recursively sorted keys, compact separators, Unicode unescaped. */
+function writeCanonical(value: unknown, out: string[]): void {
+	if (value === null || value === undefined) {
+		out.push('null');
+	} else if (typeof value === 'string') {
+		out.push(JSON.stringify(value));
+	} else if (typeof value === 'number') {
+		out.push(pythonNumber(value));
+	} else if (typeof value === 'boolean') {
+		out.push(value ? 'true' : 'false');
+	} else if (Array.isArray(value)) {
+		out.push('[');
+		value.forEach((item, index) => {
+			if (index) out.push(',');
+			writeCanonical(item, out);
+		});
+		out.push(']');
+	} else if (typeof value === 'object') {
+		// Own keys straight from the parsed object: a member named "__proto__" or "123" keeps its name
+		// and its place in code point order, instead of going through a new object literal.
+		const record = value as Record<string, unknown>;
+		const keys = Object.keys(record).sort(compareCodePoints);
+		out.push('{');
+		keys.forEach((key, index) => {
+			if (index) out.push(',');
+			out.push(JSON.stringify(key), ':');
+			writeCanonical(record[key], out);
+		});
+		out.push('}');
+	} else {
+		throw new Error(`Unsupported value in webhook body: ${typeof value}`);
+	}
+}
+
+/**
+ * Didit's X-Signature-V2 canonical form: Python `json.dumps(shorten_floats(body), sort_keys=True,
+ * separators=(",", ":"), ensure_ascii=False)`.
+ */
 export function canonicalJson(body: unknown): string {
-	return JSON.stringify(sortKeys(shortenFloats(body)));
+	const out: string[] = [];
+	writeCanonical(body, out);
+	return out.join('');
 }
 
 export function hmacHex(secret: string, payload: string | Buffer): string {
@@ -74,10 +126,27 @@ function header(headers: Headers, name: string): string | undefined {
 	return value === undefined || value === '' ? undefined : String(value);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseRaw(rawBody: Buffer | string): Record<string, unknown> | undefined {
+	try {
+		const parsed: unknown = JSON.parse(rawBody.toString());
+		return isRecord(parsed) ? parsed : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * Verifies a Didit webhook delivery. Tries X-Signature-V2 (canonical JSON) first, then X-Signature over
  * the raw bytes, each with its -Previous header (sent for 24 hours after a secret rotation).
  * The deprecated X-Signature-Simple is never accepted: it does not cover the payload.
+ *
+ * X-Timestamp itself is not signed. Didit puts the same value in the signed body as `timestamp` and
+ * refreshes it on every retry, so a delivery is accepted only when the signed `timestamp` equals the
+ * header and both are inside the tolerance window: an old signed body cannot be replayed with a new header.
  */
 export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 	const { headers, rawBody, body, secret } = input;
@@ -97,47 +166,79 @@ export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 	if (!v2 && !v2Previous && !raw && !rawPrevious)
 		return { valid: false, reason: 'missing-signature' };
 
-	if ((v2 || v2Previous) && body !== undefined && body !== null && typeof body === 'object') {
-		const expected = hmacHex(secret, canonicalJson(body));
-		if (v2 && safeEqualHex(expected, v2)) return { valid: true, method: 'v2' };
-		if (v2Previous && safeEqualHex(expected, v2Previous))
-			return { valid: true, method: 'v2-previous' };
+	let match:
+		| { method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous'; payload: Record<string, unknown> }
+		| undefined;
+	if ((v2 || v2Previous) && isRecord(body)) {
+		let canonical: string | undefined;
+		try {
+			canonical = canonicalJson(body);
+		} catch {
+			canonical = undefined;
+		}
+		if (canonical !== undefined) {
+			const expected = hmacHex(secret, canonical);
+			if (v2 && safeEqualHex(expected, v2)) match = { method: 'v2', payload: body };
+			else if (v2Previous && safeEqualHex(expected, v2Previous))
+				match = { method: 'v2-previous', payload: body };
+		}
 	}
-	if ((raw || rawPrevious) && rawBody !== undefined && rawBody.length > 0) {
+	if (!match && (raw || rawPrevious) && rawBody !== undefined && rawBody.length > 0) {
 		const expected = hmacHex(secret, rawBody);
-		if (raw && safeEqualHex(expected, raw)) return { valid: true, method: 'raw' };
-		if (rawPrevious && safeEqualHex(expected, rawPrevious))
-			return { valid: true, method: 'raw-previous' };
+		const method =
+			raw && safeEqualHex(expected, raw)
+				? 'raw'
+				: rawPrevious && safeEqualHex(expected, rawPrevious)
+					? 'raw-previous'
+					: undefined;
+		// The raw signature covers the bytes: pass on what those bytes say, not another parser's copy.
+		const payload = method ? parseRaw(rawBody) : undefined;
+		if (method && payload) match = { method, payload };
 	}
-	return { valid: false, reason: 'mismatch' };
-}
+	if (!match) return { valid: false, reason: 'mismatch' };
 
-/** Bounded memory of recently seen event IDs, so a retried or resent delivery runs the workflow once. */
-export interface SeenEvents {
-	[eventId: string]: number;
+	const signedTimestamp = match.payload.timestamp;
+	if (typeof signedTimestamp !== 'number' || signedTimestamp !== Number(timestamp))
+		return { valid: false, reason: 'timestamp-mismatch' };
+	return { valid: true, ...match };
 }
 
 export const DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
-export const DEDUPE_MAX_EVENTS = 1000;
+export const DEDUPE_MAX_EVENTS = 10000;
 
-/** Returns true when the event was already seen; otherwise records it. Mutates `seen`. */
-export function isDuplicateEvent(
-	seen: SeenEvents,
-	eventId: string | undefined,
-	now: number,
-): boolean {
-	for (const [id, at] of Object.entries(seen)) {
-		if (now - at > DEDUPE_WINDOW_SECONDS) delete seen[id];
+/**
+ * Recently claimed event IDs, kept in this n8n process's memory. A claim is a synchronous
+ * check-and-set, so two overlapping deliveries of one event cannot both start the workflow here.
+ * Workflow static data cannot do this: n8n saves it only after a successful execution.
+ */
+export class EventLedger {
+	private readonly claimed = new Map<string, number>();
+
+	constructor(
+		private readonly windowSeconds = DEDUPE_WINDOW_SECONDS,
+		private readonly maxEvents = DEDUPE_MAX_EVENTS,
+	) {}
+
+	/** Returns true when this call claimed the event, false when it was already claimed. */
+	claim(key: string, now: number): boolean {
+		const at = this.claimed.get(key);
+		if (at !== undefined && now - at <= this.windowSeconds) return false;
+		this.claimed.delete(key);
+		this.claimed.set(key, now);
+		// Map keeps insertion order, so the oldest claims come first.
+		for (const [id, claimedAt] of this.claimed) {
+			if (this.claimed.size <= this.maxEvents && now - claimedAt <= this.windowSeconds) break;
+			this.claimed.delete(id);
+		}
+		return true;
 	}
-	if (!eventId) return false;
-	if (seen[eventId] !== undefined) return true;
-	seen[eventId] = now;
-	const ids = Object.keys(seen);
-	if (ids.length > DEDUPE_MAX_EVENTS) {
-		ids
-			.sort((a, b) => seen[a] - seen[b])
-			.slice(0, ids.length - DEDUPE_MAX_EVENTS)
-			.forEach((id) => delete seen[id]);
+
+	clear(prefix?: string): void {
+		if (prefix === undefined) return this.claimed.clear();
+		for (const id of [...this.claimed.keys()]) if (id.startsWith(prefix)) this.claimed.delete(id);
 	}
-	return false;
+
+	get size(): number {
+		return this.claimed.size;
+	}
 }

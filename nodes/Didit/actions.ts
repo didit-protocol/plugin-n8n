@@ -13,6 +13,13 @@ type Result = IDataObject | IDataObject[] | INodeExecutionData;
 
 const enc = encodeURIComponent;
 
+/** Create Session accepts a link lifetime from 1 hour to 28 days. */
+export const SESSION_EXPIRATION_MIN_SECONDS = 3600;
+export const SESSION_EXPIRATION_MAX_SECONDS = 2419200;
+
+/** A non-negative decimal with up to 18 decimal places (the direction carries the sign). */
+const DECIMAL_AMOUNT = /^\d+(\.\d{1,18})?$/;
+
 async function api(
 	ctx: IExecuteFunctions,
 	...args: Parameters<typeof diditApiRequest>
@@ -73,6 +80,22 @@ async function session(ctx: IExecuteFunctions, operation: string, i: number): Pr
 			.split(',')
 			.map((tag) => tag.trim())
 			.filter(Boolean);
+		const expiration = fields.session_expiration_time;
+		if (expiration !== undefined && expiration !== null && expiration !== '') {
+			const seconds = Number(expiration);
+			if (
+				!Number.isInteger(seconds) ||
+				seconds < SESSION_EXPIRATION_MIN_SECONDS ||
+				seconds > SESSION_EXPIRATION_MAX_SECONDS
+			) {
+				throw new NodeOperationError(
+					ctx.getNode(),
+					`Session Expiration must be a whole number of seconds from ${SESSION_EXPIRATION_MIN_SECONDS} (1 hour) to ${SESSION_EXPIRATION_MAX_SECONDS} (28 days)`,
+					{ itemIndex: i },
+				);
+			}
+			fields.session_expiration_time = seconds;
+		}
 		const body = compact({
 			workflow_id: required(ctx, 'workflowId', 'Workflow', i),
 			vendor_data: str(ctx, 'vendorData', i),
@@ -99,7 +122,22 @@ async function session(ctx: IExecuteFunctions, operation: string, i: number): Pr
 					: undefined,
 		});
 		if (ctx.getNodeParameter('returnAll', i) as boolean) {
-			return await diditApiRequestAllItems.call(ctx, '/v3/sessions/', qs, { itemIndex: i });
+			if (qs.session_kind !== 'all') {
+				return await diditApiRequestAllItems.call(ctx, '/v3/sessions/', qs, { itemIndex: i });
+			}
+			// With session_kind=all one page holds a page of each kind, and `next` follows only the KYC
+			// side: list each kind on its own so no row is skipped.
+			const rows: IDataObject[] = [];
+			for (const kind of ['user', 'business']) {
+				const page = await diditApiRequestAllItems.call(
+					ctx,
+					'/v3/sessions/',
+					{ ...qs, session_kind: kind },
+					{ itemIndex: i },
+				);
+				for (const row of page) rows.push(row);
+			}
+			return rows;
 		}
 		const limit = ctx.getNodeParameter('limit', i) as number;
 		const response = (await api(
@@ -323,16 +361,34 @@ async function transaction(ctx: IExecuteFunctions, operation: string, i: number)
 		ctx.getNodeParameter('additionalFields', i, {}) as IDataObject,
 		i,
 	);
+	const category = str(ctx, 'category', i);
+	// Sent as a decimal string so amounts such as 0.000125 BTC or 18-decimal tokens stay exact.
+	const amount = String(ctx.getNodeParameter('amount', i) ?? '').trim();
+	if (!DECIMAL_AMOUNT.test(amount)) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'Amount must be a positive decimal number with up to 18 decimal places, such as 1500 or 0.000125',
+			{ itemIndex: i },
+		);
+	}
+	const travelRule = json(ctx, i, fields.travel_rule_details, 'Travel Rule Details');
+	if (travelRule && !travelRule.status) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'Travel Rule Details must include a status, such as "AWAITING_COUNTERPARTY"',
+			{ itemIndex: i },
+		);
+	}
 	const body = compact({
 		transaction_id: required(ctx, 'transactionId', 'Your Transaction ID', i),
-		transaction_category: str(ctx, 'category', i),
+		transaction_category: category,
 		transaction_at: fields.transaction_at
 			? new Date(String(fields.transaction_at)).toISOString()
 			: undefined,
 		time_zone: fields.time_zone,
 		transaction_details: compact({
 			direction: str(ctx, 'direction', i),
-			amount: ctx.getNodeParameter('amount', i) as number,
+			amount,
 			currency: required(ctx, 'currency', 'Currency', i),
 			action_type: fields.action_type,
 			payment_details: fields.payment_details,
@@ -344,6 +400,7 @@ async function transaction(ctx: IExecuteFunctions, operation: string, i: number)
 		}),
 		counterparty: json(ctx, i, fields.counterparty, 'Counterparty'),
 		custom_properties: json(ctx, i, fields.custom_properties, 'Custom Properties'),
+		travel_rule_details: travelRule,
 	});
 	return await api(ctx, 'POST', '/v3/transactions/', body, undefined, opts);
 }

@@ -9,7 +9,7 @@ import type {
 	IWebhookFunctions,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 export type DiditContext =
 	| IExecuteFunctions
@@ -69,6 +69,50 @@ function errorStatus(error: JsonObject): number | undefined {
 	return undefined;
 }
 
+/** Didit's own reason for a refusal: `detail` (or `message`) and `code`, from the response body. */
+export function diditErrorReason(error: JsonObject): string | undefined {
+	const cause = error.cause as JsonObject | undefined;
+	const candidates = [
+		(error.response as JsonObject | undefined)?.data,
+		(cause?.response as JsonObject | undefined)?.data,
+		cause?.error,
+		error.error,
+	];
+	for (const candidate of candidates) {
+		let data = candidate;
+		if (typeof data === 'string') {
+			try {
+				data = JSON.parse(data) as JsonObject;
+			} catch {
+				continue;
+			}
+		}
+		if (!data || typeof data !== 'object' || Array.isArray(data)) continue;
+		const body = data as JsonObject;
+		const detail = [body.detail, body.message, body.error].find(
+			(value) => typeof value === 'string' && value.trim(),
+		) as string | undefined;
+		const code = typeof body.code === 'string' && body.code ? body.code : undefined;
+		if (detail && code) return `${detail} (${code})`;
+		if (detail) return detail;
+		if (code) return code;
+	}
+	return undefined;
+}
+
+/** The API address from the credential. Refuses anything but HTTPS, before the key is attached. */
+export function diditBaseUrl(credentials: IDataObject): string {
+	const baseUrl = String(credentials.baseUrl || DEFAULT_BASE_URL)
+		.trim()
+		.replace(/\/+$/, '');
+	if (!/^https:\/\//i.test(baseUrl)) {
+		throw new Error(
+			'The Didit API address in the credential must start with https://, so the API key is never sent unencrypted',
+		);
+	}
+	return baseUrl;
+}
+
 export async function diditApiRequest<T = IDataObject>(
 	this: DiditContext,
 	method: IHttpRequestMethods,
@@ -78,7 +122,14 @@ export async function diditApiRequest<T = IDataObject>(
 	options: DiditRequestOptions = {},
 ): Promise<T> {
 	const credentials = await this.getCredentials('diditApi');
-	const baseUrl = String(credentials.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
+	let baseUrl: string;
+	try {
+		baseUrl = diditBaseUrl(credentials);
+	} catch (error) {
+		throw new NodeOperationError(this.getNode(), (error as Error).message, {
+			...(options.itemIndex !== undefined ? { itemIndex: options.itemIndex } : {}),
+		});
+	}
 
 	const request: IHttpRequestOptions = {
 		method,
@@ -99,16 +150,29 @@ export async function diditApiRequest<T = IDataObject>(
 		return (await this.helpers.httpRequestWithAuthentication.call(this, 'diditApi', request)) as T;
 	} catch (error) {
 		const status = errorStatus(error as JsonObject);
-		const message = describeHttpStatus(status);
+		const explanation = describeHttpStatus(status);
+		const reason = diditErrorReason(error as JsonObject);
+		const message = reason ? `Didit: ${reason}` : explanation;
 		throw new NodeApiError(this.getNode(), error as JsonObject, {
 			...(message ? { message } : {}),
+			...(reason && explanation ? { description: explanation } : {}),
 			...(status ? { httpCode: String(status) } : {}),
 			...(options.itemIndex !== undefined ? { itemIndex: options.itemIndex } : {}),
 		});
 	}
 }
 
-/** Follows limit/offset pagination of a Didit list endpoint and returns every row. */
+/** The offset in a `next` URL, or undefined when there is no next page. */
+function nextOffset(next: unknown): number | undefined {
+	if (typeof next !== 'string' || !next) return undefined;
+	const match = /[?&]offset=(\d+)/.exec(next);
+	return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * Follows limit/offset pagination of a Didit list endpoint until `next` is null, and returns every row.
+ * `count` is not used as a total: some endpoints cap it (sessions stop counting at 100).
+ */
 export async function diditApiRequestAllItems(
 	this: DiditContext,
 	path: string,
@@ -118,8 +182,8 @@ export async function diditApiRequestAllItems(
 	const pageSize = 100;
 	const results: IDataObject[] = [];
 	let offset = 0;
-	// Bounded loop: stops on an empty page, on a page without `next`, or when `count` is reached.
-	for (let page = 0; page < 10000; page++) {
+	// Bounded loop: stops on an empty page or a page without `next`.
+	for (let page = 0; page < 100000; page++) {
 		const response = (await diditApiRequest.call(
 			this,
 			'GET',
@@ -129,27 +193,37 @@ export async function diditApiRequestAllItems(
 			options,
 		)) as IDataObject;
 		const rows = (response.results as IDataObject[] | undefined) ?? [];
-		results.push(...rows);
-		offset += rows.length;
-		const count = typeof response.count === 'number' ? response.count : undefined;
-		if (rows.length === 0 || !response.next || (count !== undefined && offset >= count)) break;
+		for (const row of rows) results.push(row);
+		if (rows.length === 0 || !response.next) break;
+		const next = nextOffset(response.next);
+		offset = next !== undefined && next > offset ? next : offset + rows.length;
 	}
 	return results;
 }
 
+/**
+ * The workflows a session can use: one option per workflow_id, from its latest published version.
+ * List Workflows returns one row per version, drafts included, while Create Session runs the
+ * latest published version of the workflow_id.
+ */
 export async function getWorkflows(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-	const workflows = await diditApiRequestAllItems.call(this, '/v3/workflows/');
-	return workflows
-		.filter((workflow) => workflow.is_archived !== true)
-		.map((workflow) => {
-			const id = String(workflow.workflow_id ?? workflow.uuid);
-			const label = String(workflow.workflow_label ?? id);
-			return {
-				name: workflow.is_default ? `${label} (default)` : label,
-				value: id,
-				description: workflow.features ? String(workflow.features) : undefined,
-			};
-		});
+	const rows = await diditApiRequestAllItems.call(this, '/v3/workflows/');
+	const latest = new Map<string, IDataObject>();
+	for (const row of rows) {
+		if (row.is_archived === true) continue;
+		if (row.status !== undefined && row.status !== 'published') continue;
+		const id = String(row.workflow_id ?? row.uuid);
+		const current = latest.get(id);
+		if (!current || Number(row.version ?? 0) > Number(current.version ?? 0)) latest.set(id, row);
+	}
+	return [...latest.entries()].map(([id, workflow]) => {
+		const label = String(workflow.workflow_label ?? id);
+		return {
+			name: workflow.is_default ? `${label} (default)` : label,
+			value: id,
+			description: workflow.features ? String(workflow.features) : undefined,
+		};
+	});
 }
 
 export async function getLists(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

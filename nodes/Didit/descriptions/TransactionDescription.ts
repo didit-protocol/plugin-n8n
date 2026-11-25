@@ -81,10 +81,12 @@ export const transactionFields: INodeProperties[] = [
 	{
 		displayName: 'Amount',
 		name: 'amount',
-		type: 'number',
-		typeOptions: { numberPrecision: 2 },
+		type: 'string',
 		required: true,
-		default: 0,
+		default: '',
+		placeholder: '0.000125',
+		description:
+			'Amount as a decimal number with up to 18 decimal places, sent exactly as written. Never negative: Direction carries the sign.',
 		displayOptions: create,
 	},
 	{
@@ -174,6 +176,14 @@ export const transactionFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'When the transaction happened. Defaults to now.',
+			},
+			{
+				displayName: 'Travel Rule Details (JSON)',
+				name: 'travel_rule_details',
+				type: 'json',
+				default: '{}',
+				description:
+					'For the Travel Rule category: the travel_rule_details object (status, originator_data, beneficiary_data and so on) as described in the Didit API reference. Status is required.',
 			},
 		],
 	},

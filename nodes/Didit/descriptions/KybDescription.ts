@@ -36,7 +36,8 @@ export const kybFields: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'GB',
-		description: 'ISO 3166-1 alpha-2 code of the country whose company registry to search',
+		description:
+			'ISO 3166-1 alpha-2 code of the country whose company registry to search. For the United States add the state as an ISO 3166-2 subdivision, such as US-CA or US-DE: a bare US is rejected.',
 		displayOptions: { show: { resource: ['kyb'], operation: ['search'] } },
 	},
 	{

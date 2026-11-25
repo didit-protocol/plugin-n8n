@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "didit-new-contact",
+        "authentication": "headerAuth",
         "options": {}
       },
       "id": "b498d753-5893-5bf1-9368-6d9decc9756a",
@@ -15,7 +16,13 @@
         0,
         0
       ],
-      "webhookId": "f7a34628-36d1-4698-be32-62ba31408e9a"
+      "webhookId": "f7a34628-36d1-4698-be32-62ba31408e9a",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "CRM Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -98,6 +105,21 @@
       "position": [
         780,
         80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Authenticate the sender\nThis webhook accepts only requests with the header you set in the **CRM Webhook Header** credential (Header Auth). Create that credential with a long random value and configure your CRM to send it. Until you do, the workflow cannot be activated.\n\nBody: `full_name`, `date_of_birth` (YYYY-MM-DD), `country_code` (ISO 3166-1 alpha-2), `contact_id`.",
+        "height": 260,
+        "width": 420
+      },
+      "id": "31d08eb1-bdf7-5128-a379-629c56f86df5",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
       ]
     }
   ],

@@ -27,7 +27,8 @@ export const sessionOperations: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				description: 'Delete a session with its data, images and results',
+				description:
+					'Delete a session with its data, images and results. Deleting a business session also deletes the verifications it created for its key people and corporate owners.',
 				action: 'Delete a session',
 			},
 			{
@@ -176,9 +177,10 @@ export const sessionFields: INodeProperties[] = [
 				displayName: 'Session Expiration (Seconds)',
 				name: 'session_expiration_time',
 				type: 'number',
-				typeOptions: { minValue: 1 },
+				typeOptions: { minValue: 3600, maxValue: 2419200, numberPrecision: 0 },
 				default: 604800,
-				description: 'How long the verification link stays valid, overriding the workflow setting',
+				description:
+					'How long the verification link stays valid, overriding the workflow setting: from 3600 (1 hour) to 2419200 (28 days)',
 			},
 			{
 				displayName: 'Tags',
@@ -356,6 +358,14 @@ export const sessionFields: INodeProperties[] = [
 	},
 
 	// delete
+	{
+		displayName:
+			'Deleting a business (KYB) session also deletes every KYC and KYB verification that session created for its key people and corporate owners, whatever you choose below',
+		name: 'businessDeleteNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: show(['delete']),
+	},
 	{
 		displayName: 'Erase All Face Data of This User',
 		name: 'privacyErasure',
