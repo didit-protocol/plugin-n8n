@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "didit-new-business",
+        "authentication": "headerAuth",
         "options": {}
       },
       "id": "830ad931-35e9-5b02-aae5-6cabce83bf35",
@@ -15,7 +16,13 @@
         0,
         0
       ],
-      "webhookId": "71f28425-a4ed-42d7-b860-c9c87d1e09a5"
+      "webhookId": "71f28425-a4ed-42d7-b860-c9c87d1e09a5",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Business Account Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -120,6 +127,21 @@
       "position": [
         780,
         80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Authenticate the sender\nThis webhook accepts only requests with the header you set in the **Business Account Webhook Header** credential (Header Auth). Create that credential with a long random value and configure your app to send it. Until you do, the workflow cannot be activated.\n\nBody: `country_code` (ISO 3166-1 alpha-2; for the United States add the state, such as `US-CA` or `US-DE`), `registration_number`, `account_id`.",
+        "height": 260,
+        "width": 420
+      },
+      "id": "31d08eb1-bdf7-5128-a379-629c56f86df5",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
       ]
     }
   ],
