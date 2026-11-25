@@ -1,0 +1,15 @@
+{
+  "session_id": "11111111-2222-3333-4444-555555555555",
+  "session_number": 43762,
+  "session_token": "3FaJ9wLqX2Mz",
+  "url": "https://verify.didit.me/en/session/3FaJ9wLqX2Mz",
+  "vendor_data": "user-123",
+  "metadata": {
+    "user_type": "premium",
+    "account_id": "ABC123"
+  },
+  "status": "Not Started",
+  "workflow_id": "11111111-2222-3333-4444-555555555555",
+  "workflow_version": 3,
+  "callback": "https://example.com/verification/callback"
+}

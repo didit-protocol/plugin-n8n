@@ -1,0 +1,104 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "session_id": "5b3720ed-d429-42ef-b67f-37ea805f48ee",
+      "session_kind": "user",
+      "session_number": 720,
+      "session_url": "https://verify.didit.me/session/CuXoBYCYVO5Y",
+      "portrait_image": "https://<media-host>/portraits/5b3720ed.jpg?X-Amz-Expires=3600&X-Amz-Signature=...",
+      "document_type": "Passport",
+      "full_name": "Jane Marie Doe",
+      "country": "ESP",
+      "status": "Approved",
+      "vendor_data": "your-user-id-123",
+      "didit_internal_id": "d9e78474-6c8d-4f2a-bb90-6f5c2f3a1147",
+      "created_at": "2026-06-09T12:26:54.328364Z",
+      "features": [
+        {
+          "feature": "ID_VERIFICATION",
+          "status": "Approved"
+        },
+        {
+          "feature": "LIVENESS",
+          "status": "Approved"
+        },
+        {
+          "feature": "FACE_MATCH",
+          "status": "Approved"
+        },
+        {
+          "feature": "AML",
+          "status": "Approved"
+        },
+        {
+          "feature": "IP_ANALYSIS",
+          "status": "Approved"
+        }
+      ],
+      "phone_number": {
+        "number": "+14155552671",
+        "is_verified": true
+      },
+      "email_address": {
+        "email": "jane@example.com",
+        "is_verified": true
+      },
+      "additional_details": {
+        "aml": {
+          "total_hits": 0,
+          "entity_type": "person",
+          "is_adverse_media_fetched": false
+        },
+        "liveness": {
+          "method": "PASSIVE",
+          "score": 0.98
+        },
+        "face_match": {
+          "score": 0.95
+        }
+      }
+    },
+    {
+      "session_id": "038ad62f-5ebd-46c2-afe9-4b2956bf687f",
+      "session_kind": "user",
+      "session_number": 719,
+      "session_url": "https://verify.didit.me/session/7RGKiO6ioGH6",
+      "portrait_image": null,
+      "document_type": null,
+      "full_name": null,
+      "country": null,
+      "status": "Not Started",
+      "vendor_data": "your-user-id-124",
+      "didit_internal_id": "eb4e679d-ca4b-461f-9685-687bac29ebdb",
+      "created_at": "2026-06-09T08:02:23.343053Z",
+      "features": [
+        {
+          "feature": "ID_VERIFICATION",
+          "status": "Not Finished"
+        },
+        {
+          "feature": "LIVENESS",
+          "status": "Not Finished"
+        },
+        {
+          "feature": "FACE_MATCH",
+          "status": "Not Finished"
+        },
+        {
+          "feature": "AML",
+          "status": "Not Finished"
+        },
+        {
+          "feature": "IP_ANALYSIS",
+          "status": "Not Finished"
+        }
+      ],
+      "phone_number": null,
+      "email_address": null,
+      "additional_details": null
+    }
+  ]
+}
