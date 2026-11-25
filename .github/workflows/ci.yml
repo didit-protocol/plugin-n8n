@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: timeout 600 npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: No runtime dependencies
+        run: |
+          node -e "const p=require('./package.json'); const d=Object.keys(p.dependencies||{}); if (d.length) { console.error('Runtime dependencies are not allowed:', d); process.exit(1); }"
+
+      - name: n8n community package scan
+        run: |
+          npm pack
+          timeout 600 npx --yes @n8n/scan-community-package@0.45.0 ./n8n-nodes-didit-*.tgz

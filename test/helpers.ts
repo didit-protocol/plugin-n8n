@@ -1,61 +1,61 @@
 import type { IDataObject, IHttpRequestOptions, INode } from 'n8n-workflow';
 
-import aml_screen from './fixtures/aml-screen.json';
-import bank_account from './fixtures/bank-account.json';
-import bank_balances from './fixtures/bank-balances.json';
-import bank_link_create from './fixtures/bank-link-create.json';
-import blocklist_add from './fixtures/blocklist-add.json';
-import blocklist_remove from './fixtures/blocklist-remove.json';
-import email_check from './fixtures/email-check.json';
-import email_send from './fixtures/email-send.json';
-import error_e401 from './fixtures/error-401.json';
-import error_e40e4 from './fixtures/error-404.json';
-import error_e429 from './fixtures/error-429.json';
-import kyb_search from './fixtures/kyb-search.json';
-import kyb_select from './fixtures/kyb-select.json';
-import list_entry_create from './fixtures/list-entry-create.json';
-import lists_list from './fixtures/lists-list.json';
-import phone_check from './fixtures/phone-check.json';
-import phone_send from './fixtures/phone-send.json';
-import session_create from './fixtures/session-create.json';
-import session_decision from './fixtures/session-decision.json';
-import session_delete from './fixtures/session-delete.json';
-import session_update_status from './fixtures/session-update-status.json';
-import sessions_list from './fixtures/sessions-list.json';
-import transaction_create from './fixtures/transaction-create.json';
-import transaction_get from './fixtures/transaction-get.json';
-import webhook_destination_create from './fixtures/webhook-destination-create.json';
-import webhook_destination_get from './fixtures/webhook-destination-get.json';
-import workflows_list from './fixtures/workflows-list.json';
+import fx_aml_screen from './fixtures/aml-screen.json';
+import fx_bank_account from './fixtures/bank-account.json';
+import fx_bank_balances from './fixtures/bank-balances.json';
+import fx_bank_link_create from './fixtures/bank-link-create.json';
+import fx_blocklist_add from './fixtures/blocklist-add.json';
+import fx_blocklist_remove from './fixtures/blocklist-remove.json';
+import fx_email_check from './fixtures/email-check.json';
+import fx_email_send from './fixtures/email-send.json';
+import fx_error_401 from './fixtures/error-401.json';
+import fx_error_404 from './fixtures/error-404.json';
+import fx_error_429 from './fixtures/error-429.json';
+import fx_kyb_search from './fixtures/kyb-search.json';
+import fx_kyb_select from './fixtures/kyb-select.json';
+import fx_list_entry_create from './fixtures/list-entry-create.json';
+import fx_lists_list from './fixtures/lists-list.json';
+import fx_phone_check from './fixtures/phone-check.json';
+import fx_phone_send from './fixtures/phone-send.json';
+import fx_session_create from './fixtures/session-create.json';
+import fx_session_decision from './fixtures/session-decision.json';
+import fx_session_delete from './fixtures/session-delete.json';
+import fx_session_update_status from './fixtures/session-update-status.json';
+import fx_sessions_list from './fixtures/sessions-list.json';
+import fx_transaction_create from './fixtures/transaction-create.json';
+import fx_transaction_get from './fixtures/transaction-get.json';
+import fx_webhook_destination_create from './fixtures/webhook-destination-create.json';
+import fx_webhook_destination_get from './fixtures/webhook-destination-get.json';
+import fx_workflows_list from './fixtures/workflows-list.json';
 
 const FIXTURES: Record<string, unknown> = {
-	'aml-screen': aml_screen,
-	'bank-account': bank_account,
-	'bank-balances': bank_balances,
-	'bank-link-create': bank_link_create,
-	'blocklist-add': blocklist_add,
-	'blocklist-remove': blocklist_remove,
-	'email-check': email_check,
-	'email-send': email_send,
-	'error-401': error_e401,
-	'error-404': error_e40e4,
-	'error-429': error_e429,
-	'kyb-search': kyb_search,
-	'kyb-select': kyb_select,
-	'list-entry-create': list_entry_create,
-	'lists-list': lists_list,
-	'phone-check': phone_check,
-	'phone-send': phone_send,
-	'session-create': session_create,
-	'session-decision': session_decision,
-	'session-delete': session_delete,
-	'session-update-status': session_update_status,
-	'sessions-list': sessions_list,
-	'transaction-create': transaction_create,
-	'transaction-get': transaction_get,
-	'webhook-destination-create': webhook_destination_create,
-	'webhook-destination-get': webhook_destination_get,
-	'workflows-list': workflows_list,
+	'aml-screen': fx_aml_screen,
+	'bank-account': fx_bank_account,
+	'bank-balances': fx_bank_balances,
+	'bank-link-create': fx_bank_link_create,
+	'blocklist-add': fx_blocklist_add,
+	'blocklist-remove': fx_blocklist_remove,
+	'email-check': fx_email_check,
+	'email-send': fx_email_send,
+	'error-401': fx_error_401,
+	'error-404': fx_error_404,
+	'error-429': fx_error_429,
+	'kyb-search': fx_kyb_search,
+	'kyb-select': fx_kyb_select,
+	'list-entry-create': fx_list_entry_create,
+	'lists-list': fx_lists_list,
+	'phone-check': fx_phone_check,
+	'phone-send': fx_phone_send,
+	'session-create': fx_session_create,
+	'session-decision': fx_session_decision,
+	'session-delete': fx_session_delete,
+	'session-update-status': fx_session_update_status,
+	'sessions-list': fx_sessions_list,
+	'transaction-create': fx_transaction_create,
+	'transaction-get': fx_transaction_get,
+	'webhook-destination-create': fx_webhook_destination_create,
+	'webhook-destination-get': fx_webhook_destination_get,
+	'workflows-list': fx_workflows_list,
 };
 
 export function fixture<T = IDataObject>(name: string): T {
