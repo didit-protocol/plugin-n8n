@@ -15,7 +15,8 @@ export const blocklistOperations: INodeProperties[] = [
 			{
 				name: 'Add',
 				value: 'add',
-				description: 'Block the face, document, phone or email of a session in future verifications',
+				description:
+					'Block the face, document, phone or email of a session in future verifications',
 				action: 'Add session items to the blocklist',
 			},
 			{
@@ -102,8 +103,16 @@ export const listFields: INodeProperties[] = [
 		type: 'options',
 		default: 'value',
 		options: [
-			{ name: 'Value', value: 'value', description: 'A value such as an email, phone number or IP address' },
-			{ name: 'Session', value: 'session', description: 'Take the value from a verification session' },
+			{
+				name: 'Value',
+				value: 'value',
+				description: 'A value such as an email, phone number or IP address',
+			},
+			{
+				name: 'Session',
+				value: 'session',
+				description: 'Take the value from a verification session',
+			},
 		],
 		displayOptions: { show: { resource: ['list'], operation: ['addEntry'] } },
 	},

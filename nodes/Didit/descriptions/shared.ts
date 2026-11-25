@@ -1,10 +1,60 @@
 import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 
 export const LANGUAGE_OPTIONS: INodePropertyOptions[] = [
-	'ar', 'bg', 'bn', 'bs', 'ca', 'cnr', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr',
-	'he', 'hi', 'hr', 'hu', 'hy', 'id', 'it', 'ja', 'ka', 'kk', 'ko', 'ky', 'lt', 'lv', 'mk', 'mn',
-	'ms', 'nl', 'no', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'so', 'sq', 'sr', 'sv', 'th', 'tr',
-	'uk', 'uz', 'vi', 'zh', 'zh-CN', 'zh-TW',
+	'ar',
+	'bg',
+	'bn',
+	'bs',
+	'ca',
+	'cnr',
+	'cs',
+	'da',
+	'de',
+	'el',
+	'en',
+	'es',
+	'et',
+	'fa',
+	'fi',
+	'fr',
+	'he',
+	'hi',
+	'hr',
+	'hu',
+	'hy',
+	'id',
+	'it',
+	'ja',
+	'ka',
+	'kk',
+	'ko',
+	'ky',
+	'lt',
+	'lv',
+	'mk',
+	'mn',
+	'ms',
+	'nl',
+	'no',
+	'pl',
+	'pt',
+	'pt-BR',
+	'ro',
+	'ru',
+	'sk',
+	'sl',
+	'so',
+	'sq',
+	'sr',
+	'sv',
+	'th',
+	'tr',
+	'uk',
+	'uz',
+	'vi',
+	'zh',
+	'zh-CN',
+	'zh-TW',
 ].map((code) => ({ name: code, value: code }));
 
 export const SESSION_STATUS_OPTIONS: INodePropertyOptions[] = [
@@ -31,7 +81,8 @@ export function vendorDataField(resource: string, operation: string[]): INodePro
 		name: 'vendorData',
 		type: 'string',
 		default: '',
-		description: 'Your own identifier for the person or business, such as a user ID. Didit returns it in results and webhooks.',
+		description:
+			'Your own identifier for the person or business, such as a user ID. Didit returns it in results and webhooks.',
 		displayOptions: { show: { resource: [resource], operation } },
 	};
 }
@@ -42,7 +93,8 @@ export function metadataField(): INodeProperties {
 		name: 'metadata',
 		type: 'json',
 		default: '{}',
-		description: 'Free-form JSON object stored with the request and returned in results and webhooks',
+		description:
+			'Free-form JSON object stored with the request and returned in results and webhooks',
 	};
 }
 
@@ -52,6 +104,7 @@ export function idempotencyKeyField(): INodeProperties {
 		name: 'idempotencyKey',
 		type: 'string',
 		default: '',
-		description: 'Optional key that makes a retried request safe: Didit returns the first result instead of acting twice',
+		description:
+			'Optional key that makes a retried request safe: Didit returns the first result instead of acting twice',
 	};
 }

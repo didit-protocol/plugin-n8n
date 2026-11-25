@@ -82,13 +82,6 @@ export const sessionFields: INodeProperties[] = [
 		displayOptions: show(['create']),
 		options: [
 			{
-				displayName: 'Callback URL',
-				name: 'callback',
-				type: 'string',
-				default: '',
-				description: 'Where the user is sent after finishing the verification',
-			},
-			{
 				displayName: 'Callback Method',
 				name: 'callback_method',
 				type: 'options',
@@ -98,7 +91,15 @@ export const sessionFields: INodeProperties[] = [
 					{ name: 'Completer', value: 'completer' },
 					{ name: 'Initiator', value: 'initiator' },
 				],
-				description: 'Which device follows the callback URL: the one that opened the link, the one that finished, or both',
+				description:
+					'Which device follows the callback URL: the one that opened the link, the one that finished, or both',
+			},
+			{
+				displayName: 'Callback URL',
+				name: 'callback',
+				type: 'string',
+				default: '',
+				description: 'Where the user is sent after finishing the verification',
 			},
 			{
 				displayName: 'Contact Email',
@@ -113,7 +114,8 @@ export const sessionFields: INodeProperties[] = [
 				name: 'phone',
 				type: 'string',
 				default: '',
-				description: 'Phone number in E.164 format (for example +14155552671), used by phone verification',
+				description:
+					'Phone number in E.164 format (for example +14155552671), used by phone verification',
 			},
 			{
 				displayName: 'Expected Date of Birth',
@@ -160,7 +162,8 @@ export const sessionFields: INodeProperties[] = [
 				name: 'sandbox_scenario',
 				type: 'string',
 				default: '',
-				description: 'Sandbox applications only: scenario slug that sets the outcome of the session',
+				description:
+					'Sandbox applications only: scenario slug that sets the outcome of the session',
 			},
 			{
 				displayName: 'Send Notification Email',
@@ -305,10 +308,10 @@ export const sessionFields: INodeProperties[] = [
 		displayOptions: show(['updateStatus']),
 	},
 	{
-		displayName: 'Options',
+		displayName: 'Update Fields',
 		name: 'updateOptions',
 		type: 'collection',
-		placeholder: 'Add Option',
+		placeholder: 'Add Field',
 		default: {},
 		displayOptions: show(['updateStatus']),
 		options: [
@@ -318,13 +321,6 @@ export const sessionFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Reason for the change, kept in the session review trail',
-			},
-			{
-				displayName: 'Notify User by Email',
-				name: 'send_email',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to email the user about the change (needs an email address)',
 			},
 			{
 				displayName: 'Email Address',
@@ -340,6 +336,13 @@ export const sessionFields: INodeProperties[] = [
 				type: 'options',
 				options: LANGUAGE_OPTIONS,
 				default: 'en',
+			},
+			{
+				displayName: 'Notify User by Email',
+				name: 'send_email',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to email the user about the change (needs an email address)',
 			},
 			{
 				displayName: 'Steps to Resubmit (JSON)',
@@ -378,9 +381,24 @@ export const sessionFields: INodeProperties[] = [
 		name: 'reportLanguage',
 		type: 'options',
 		default: 'en',
-		options: ['ar', 'ca', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'pt-BR', 'pt-PT', 'ru', 'sw', 'zh'].map(
-			(code) => ({ name: code, value: code }),
-		),
+		options: [
+			'ar',
+			'ca',
+			'de',
+			'en',
+			'es',
+			'fr',
+			'hi',
+			'id',
+			'it',
+			'ja',
+			'ko',
+			'pt-BR',
+			'pt-PT',
+			'ru',
+			'sw',
+			'zh',
+		].map((code) => ({ name: code, value: code })),
 		displayOptions: show(['generatePdf']),
 	},
 ];

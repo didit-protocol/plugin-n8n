@@ -19,15 +19,26 @@ export interface VerifyInput {
 
 export type VerifyResult =
 	| { valid: true; method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous' }
-	| { valid: false; reason: 'missing-secret' | 'missing-timestamp' | 'stale-timestamp' | 'missing-signature' | 'mismatch' };
+	| {
+			valid: false;
+			reason:
+				| 'missing-secret'
+				| 'missing-timestamp'
+				| 'stale-timestamp'
+				| 'missing-signature'
+				| 'mismatch';
+	  };
 
 /** Whole-valued floats are serialised by Didit as integers (100.0 -> 100). JSON.parse already does this in JS. */
 function shortenFloats(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map(shortenFloats);
 	if (value !== null && typeof value === 'object') {
-		return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, shortenFloats(item)]));
+		return Object.fromEntries(
+			Object.entries(value).map(([key, item]) => [key, shortenFloats(item)]),
+		);
 	}
-	if (typeof value === 'number' && Number.isFinite(value) && value % 1 === 0) return Math.trunc(value);
+	if (typeof value === 'number' && Number.isFinite(value) && value % 1 === 0)
+		return Math.trunc(value);
 	return value;
 }
 
@@ -35,7 +46,8 @@ function sortKeys(value: unknown): unknown {
 	if (Array.isArray(value)) return value.map(sortKeys);
 	if (value !== null && typeof value === 'object') {
 		const sorted: Record<string, unknown> = {};
-		for (const key of Object.keys(value).sort()) sorted[key] = sortKeys((value as Record<string, unknown>)[key]);
+		for (const key of Object.keys(value).sort())
+			sorted[key] = sortKeys((value as Record<string, unknown>)[key]);
 		return sorted;
 	}
 	return value;
@@ -75,23 +87,27 @@ export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 	if (!timestamp || !/^\d+$/.test(timestamp)) return { valid: false, reason: 'missing-timestamp' };
 	const now = input.now ?? Math.floor(Date.now() / 1000);
 	const tolerance = input.toleranceSeconds ?? SIGNATURE_TOLERANCE_SECONDS;
-	if (Math.abs(now - Number(timestamp)) > tolerance) return { valid: false, reason: 'stale-timestamp' };
+	if (Math.abs(now - Number(timestamp)) > tolerance)
+		return { valid: false, reason: 'stale-timestamp' };
 
 	const v2 = header(headers, 'x-signature-v2');
 	const v2Previous = header(headers, 'x-signature-v2-previous');
 	const raw = header(headers, 'x-signature');
 	const rawPrevious = header(headers, 'x-signature-previous');
-	if (!v2 && !v2Previous && !raw && !rawPrevious) return { valid: false, reason: 'missing-signature' };
+	if (!v2 && !v2Previous && !raw && !rawPrevious)
+		return { valid: false, reason: 'missing-signature' };
 
 	if ((v2 || v2Previous) && body !== undefined && body !== null && typeof body === 'object') {
 		const expected = hmacHex(secret, canonicalJson(body));
 		if (v2 && safeEqualHex(expected, v2)) return { valid: true, method: 'v2' };
-		if (v2Previous && safeEqualHex(expected, v2Previous)) return { valid: true, method: 'v2-previous' };
+		if (v2Previous && safeEqualHex(expected, v2Previous))
+			return { valid: true, method: 'v2-previous' };
 	}
 	if ((raw || rawPrevious) && rawBody !== undefined && rawBody.length > 0) {
 		const expected = hmacHex(secret, rawBody);
 		if (raw && safeEqualHex(expected, raw)) return { valid: true, method: 'raw' };
-		if (rawPrevious && safeEqualHex(expected, rawPrevious)) return { valid: true, method: 'raw-previous' };
+		if (rawPrevious && safeEqualHex(expected, rawPrevious))
+			return { valid: true, method: 'raw-previous' };
 	}
 	return { valid: false, reason: 'mismatch' };
 }
@@ -105,7 +121,11 @@ export const DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
 export const DEDUPE_MAX_EVENTS = 1000;
 
 /** Returns true when the event was already seen; otherwise records it. Mutates `seen`. */
-export function isDuplicateEvent(seen: SeenEvents, eventId: string | undefined, now: number): boolean {
+export function isDuplicateEvent(
+	seen: SeenEvents,
+	eventId: string | undefined,
+	now: number,
+): boolean {
 	for (const [id, at] of Object.entries(seen)) {
 		if (now - at > DEDUPE_WINDOW_SECONDS) delete seen[id];
 	}
@@ -114,7 +134,8 @@ export function isDuplicateEvent(seen: SeenEvents, eventId: string | undefined, 
 	seen[eventId] = now;
 	const ids = Object.keys(seen);
 	if (ids.length > DEDUPE_MAX_EVENTS) {
-		ids.sort((a, b) => seen[a] - seen[b])
+		ids
+			.sort((a, b) => seen[a] - seen[b])
 			.slice(0, ids.length - DEDUPE_MAX_EVENTS)
 			.forEach((id) => delete seen[id]);
 	}

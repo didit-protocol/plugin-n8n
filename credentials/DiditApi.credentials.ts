@@ -11,7 +11,7 @@ export class DiditApi implements ICredentialType {
 
 	displayName = 'Didit API';
 
-	icon: Icon = 'file:didit.svg';
+	icon: Icon = { light: 'file:didit.svg', dark: 'file:didit.dark.svg' };
 
 	documentationUrl = 'https://docs.didit.me';
 

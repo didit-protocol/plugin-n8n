@@ -100,7 +100,8 @@ export const phoneFields: INodeProperties[] = [
 					{ name: 'WhatsApp', value: 'whatsapp' },
 					{ name: 'Zalo', value: 'zalo' },
 				],
-				description: 'Channel to try first. Didit falls back to another channel when it is unavailable.',
+				description:
+					'Channel to try first. Didit falls back to another channel when it is unavailable.',
 			},
 			{
 				displayName: 'Vendor Data',
@@ -119,9 +120,21 @@ export const phoneFields: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: { resource: ['phone'], operation: ['checkCode'] } },
 		options: [
-			action('disposable_number_action', 'Disposable Number', 'What to do when the number is a temporary line'),
-			action('duplicated_phone_number_action', 'Duplicated Number', 'What to do when another user already verified this number'),
-			action('voip_number_action', 'Virtual Number', 'What to do when the number is a virtual (VoIP) line'),
+			action(
+				'disposable_number_action',
+				'Disposable Number',
+				'What to do when the number is a temporary line',
+			),
+			action(
+				'duplicated_phone_number_action',
+				'Duplicated Number',
+				'What to do when another user already verified this number',
+			),
+			action(
+				'voip_number_action',
+				'Virtual Number',
+				'What to do when the number is a virtual (VoIP) line',
+			),
 		],
 	},
 ];
@@ -194,9 +207,21 @@ export const emailFields: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: { resource: ['email'], operation: ['checkCode'] } },
 		options: [
-			action('breached_email_action', 'Breached Email', 'What to do when the address appears in known data breaches'),
-			action('disposable_email_action', 'Disposable Email', 'What to do when the address belongs to a temporary mail service'),
-			action('duplicated_email_action', 'Duplicated Email', 'What to do when another user already verified this address'),
+			action(
+				'breached_email_action',
+				'Breached Email',
+				'What to do when the address appears in known data breaches',
+			),
+			action(
+				'disposable_email_action',
+				'Disposable Email',
+				'What to do when the address belongs to a temporary mail service',
+			),
+			action(
+				'duplicated_email_action',
+				'Duplicated Email',
+				'What to do when another user already verified this address',
+			),
 		],
 	},
 ];
