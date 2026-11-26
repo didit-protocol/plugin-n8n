@@ -36,6 +36,14 @@ export type VerifyResult =
 	  };
 
 /**
+ * A whole number too large for a JavaScript number (beyond 2^53), kept as the digits Didit sent. It is
+ * signed with those digits and passed on to the workflow as a string, so an identifier is never rounded.
+ */
+export class JsonInteger {
+	constructor(readonly digits: string) {}
+}
+
+/**
  * Orders strings by Unicode code point, as Python's `sort_keys=True` does. JavaScript's default sort
  * compares UTF-16 code units, which puts characters above U+FFFF before U+E000..U+FFFF.
  */
@@ -68,7 +76,9 @@ function pythonNumber(value: number): string {
 }
 
 function writeCanonical(value: unknown, out: string[]): void {
-	if (value === null || value === undefined) {
+	if (value instanceof JsonInteger) {
+		out.push(value.digits);
+	} else if (value === null || value === undefined) {
 		out.push('null');
 	} else if (typeof value === 'string') {
 		out.push(JSON.stringify(value));
@@ -130,13 +140,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function parseRaw(rawBody: Buffer | string): Record<string, unknown> | undefined {
+type Reviver = (key: string, value: unknown, context?: { source?: string }) => unknown;
+
+/** Keeps whole numbers beyond 2^53 exact, using the JSON source text JSON.parse gives the reviver. */
+const keepLargeIntegers: Reviver = (_key, value, context) => {
+	if (typeof value !== 'number' || Number.isSafeInteger(value)) return value;
+	const source = context?.source;
+	if (source !== undefined && /^-?\d+$/.test(source)) return new JsonInteger(source);
+	if (source === undefined && Number.isInteger(value)) {
+		// A runtime without JSON.parse source text cannot keep the digits: refuse rather than round.
+		throw new Error('Unsupported number precision in webhook body');
+	}
+	return value;
+};
+
+/** Parses the received bytes, keeping large whole numbers exact. Undefined when they are not an object. */
+export function parseLossless(rawBody: Buffer | string): Record<string, unknown> | undefined {
 	try {
-		const parsed: unknown = JSON.parse(rawBody.toString());
+		const parsed: unknown = JSON.parse(rawBody.toString(), keepLargeIntegers as never);
 		return isRecord(parsed) ? parsed : undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** The data the workflow receives: large whole numbers as their exact digits, in a string. */
+export function toWorkflowData(value: unknown): unknown {
+	if (value instanceof JsonInteger) return value.digits;
+	if (Array.isArray(value)) return value.map(toWorkflowData);
+	if (isRecord(value)) {
+		const out: Record<string, unknown> = {};
+		for (const key of Object.keys(value)) {
+			Object.defineProperty(out, key, {
+				value: toWorkflowData(value[key]),
+				enumerable: true,
+				writable: true,
+				configurable: true,
+			});
+		}
+		return out;
+	}
+	return value;
 }
 
 /**
@@ -166,24 +210,29 @@ export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 	if (!v2 && !v2Previous && !raw && !rawPrevious)
 		return { valid: false, reason: 'missing-signature' };
 
+	// Read from the received bytes when the host kept them, so large whole numbers keep every digit.
+	const hasRaw = rawBody !== undefined && rawBody.length > 0;
+	const received = hasRaw ? parseLossless(rawBody) : undefined;
+	const signed = received ?? (isRecord(body) ? body : undefined);
+
 	let match:
 		| { method: 'v2' | 'v2-previous' | 'raw' | 'raw-previous'; payload: Record<string, unknown> }
 		| undefined;
-	if ((v2 || v2Previous) && isRecord(body)) {
+	if ((v2 || v2Previous) && signed) {
 		let canonical: string | undefined;
 		try {
-			canonical = canonicalJson(body);
+			canonical = canonicalJson(signed);
 		} catch {
 			canonical = undefined;
 		}
 		if (canonical !== undefined) {
 			const expected = hmacHex(secret, canonical);
-			if (v2 && safeEqualHex(expected, v2)) match = { method: 'v2', payload: body };
+			if (v2 && safeEqualHex(expected, v2)) match = { method: 'v2', payload: signed };
 			else if (v2Previous && safeEqualHex(expected, v2Previous))
-				match = { method: 'v2-previous', payload: body };
+				match = { method: 'v2-previous', payload: signed };
 		}
 	}
-	if (!match && (raw || rawPrevious) && rawBody !== undefined && rawBody.length > 0) {
+	if (!match && (raw || rawPrevious) && hasRaw) {
 		const expected = hmacHex(secret, rawBody);
 		const method =
 			raw && safeEqualHex(expected, raw)
@@ -192,53 +241,90 @@ export function verifyDiditSignature(input: VerifyInput): VerifyResult {
 					? 'raw-previous'
 					: undefined;
 		// The raw signature covers the bytes: pass on what those bytes say, not another parser's copy.
-		const payload = method ? parseRaw(rawBody) : undefined;
-		if (method && payload) match = { method, payload };
+		if (method && received) match = { method, payload: received };
 	}
 	if (!match) return { valid: false, reason: 'mismatch' };
 
 	const signedTimestamp = match.payload.timestamp;
 	if (typeof signedTimestamp !== 'number' || signedTimestamp !== Number(timestamp))
 		return { valid: false, reason: 'timestamp-mismatch' };
-	return { valid: true, ...match };
+	return {
+		valid: true,
+		method: match.method,
+		payload: toWorkflowData(match.payload) as Record<string, unknown>,
+	};
 }
 
 export const DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
+/** Shared by every Didit Trigger in one n8n process: beyond it the oldest records are dropped. */
 export const DEDUPE_MAX_EVENTS = 10000;
+/** A claim whose handoff to n8n never reported back is given up after this long. */
+export const PENDING_CLAIM_SECONDS = 120;
 
 /**
- * Recently claimed event IDs, kept in this n8n process's memory. A claim is a synchronous
- * check-and-set, so two overlapping deliveries of one event cannot both start the workflow here.
- * Workflow static data cannot do this: n8n saves it only after a successful execution.
+ * - claimed: this delivery may start the workflow; report back with complete() or release().
+ * - duplicate: the event already started the workflow here.
+ * - in-progress: another delivery of the event is being handed to n8n right now.
+ */
+export type ClaimResult = 'claimed' | 'duplicate' | 'in-progress';
+
+interface Claim {
+	at: number;
+	done: boolean;
+}
+
+/**
+ * Recently seen event IDs, kept in this n8n process's memory. A claim is a synchronous check-and-set,
+ * so two overlapping deliveries of one event cannot both start the workflow here. An event counts as
+ * processed only once n8n has started its execution (complete()); a failed handoff releases the claim
+ * so Didit's retry runs. Workflow static data cannot do this: n8n saves it only after a successful
+ * execution.
  */
 export class EventLedger {
-	private readonly claimed = new Map<string, number>();
+	private readonly claims = new Map<string, Claim>();
 
 	constructor(
 		private readonly windowSeconds = DEDUPE_WINDOW_SECONDS,
 		private readonly maxEvents = DEDUPE_MAX_EVENTS,
+		private readonly pendingSeconds = PENDING_CLAIM_SECONDS,
 	) {}
 
-	/** Returns true when this call claimed the event, false when it was already claimed. */
-	claim(key: string, now: number): boolean {
-		const at = this.claimed.get(key);
-		if (at !== undefined && now - at <= this.windowSeconds) return false;
-		this.claimed.delete(key);
-		this.claimed.set(key, now);
-		// Map keeps insertion order, so the oldest claims come first.
-		for (const [id, claimedAt] of this.claimed) {
-			if (this.claimed.size <= this.maxEvents && now - claimedAt <= this.windowSeconds) break;
-			this.claimed.delete(id);
+	claim(key: string, now: number): ClaimResult {
+		const existing = this.claims.get(key);
+		if (existing?.done && now - existing.at <= this.windowSeconds) return 'duplicate';
+		if (existing && !existing.done && now - existing.at <= this.pendingSeconds)
+			return 'in-progress';
+		this.record(key, { at: now, done: false }, now);
+		return 'claimed';
+	}
+
+	/** n8n started the execution: later deliveries of the event are duplicates. */
+	complete(key: string, now: number): void {
+		const existing = this.claims.get(key);
+		if (existing && !existing.done) this.record(key, { at: now, done: true }, now);
+	}
+
+	/** The handoff failed: forget the claim so a retry can start the workflow. */
+	release(key: string): void {
+		if (this.claims.get(key)?.done === false) this.claims.delete(key);
+	}
+
+	private record(key: string, claim: Claim, now: number): void {
+		this.claims.delete(key);
+		this.claims.set(key, claim);
+		// Map keeps insertion order, so the oldest records come first.
+		for (const [id, { at }] of this.claims) {
+			if (this.claims.size <= this.maxEvents && now - at <= this.windowSeconds) break;
+			this.claims.delete(id);
 		}
-		return true;
 	}
 
 	clear(prefix?: string): void {
-		if (prefix === undefined) return this.claimed.clear();
-		for (const id of [...this.claimed.keys()]) if (id.startsWith(prefix)) this.claimed.delete(id);
+		if (prefix === undefined) return this.claims.clear();
+		for (const id of [...this.claims.keys()]) if (id.startsWith(prefix)) this.claims.delete(id);
 	}
 
 	get size(): number {
-		return this.claimed.size;
+		return this.claims.size;
 	}
 }

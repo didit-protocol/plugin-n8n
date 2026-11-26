@@ -379,6 +379,13 @@ async function transaction(ctx: IExecuteFunctions, operation: string, i: number)
 			{ itemIndex: i },
 		);
 	}
+	// Didit screens wallets only for transactions marked crypto; fiat keeps Didit's default.
+	const crypto = ctx.getNodeParameter('currencyKind', i, 'fiat') === 'crypto';
+	const chain = crypto
+		? String(ctx.getNodeParameter('cryptoChain', i, '') ?? '')
+				.trim()
+				.toUpperCase()
+		: '';
 	const body = compact({
 		transaction_id: required(ctx, 'transactionId', 'Your Transaction ID', i),
 		transaction_category: category,
@@ -390,6 +397,8 @@ async function transaction(ctx: IExecuteFunctions, operation: string, i: number)
 			direction: str(ctx, 'direction', i),
 			amount,
 			currency: required(ctx, 'currency', 'Currency', i),
+			currency_kind: crypto ? 'crypto' : undefined,
+			crypto_params: chain ? { crypto_chain: chain } : undefined,
 			action_type: fields.action_type,
 			payment_details: fields.payment_details,
 		}),

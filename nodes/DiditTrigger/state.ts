@@ -2,7 +2,7 @@ import { EventLedger } from './signature';
 
 /** A cached signing key is trusted for at most this long, even while signatures keep matching. */
 export const KEY_TTL_SECONDS = 10 * 60;
-/** At most one key lookup per destination in this interval, however many deliveries fail. */
+/** At most one key lookup per registration in this interval, however many deliveries fail. */
 export const MIN_REFRESH_INTERVAL_SECONDS = 60;
 
 export class RefreshNotAllowedError extends Error {
@@ -11,10 +11,28 @@ export class RefreshNotAllowedError extends Error {
 	}
 }
 
+/**
+ * The key under which one trigger registration keeps its signing key and event records: the workflow,
+ * the trigger node, the credential and the Didit destination. Two triggers never share them, even when
+ * different credentials or API addresses return the same destination ID.
+ */
+export function registrationKey(parts: {
+	workflowId?: string | number;
+	nodeId?: string;
+	credentialId?: string | null;
+	destinationId: string;
+}): string {
+	return [parts.workflowId ?? '', parts.nodeId ?? '', parts.credentialId ?? '', parts.destinationId]
+		.map((part) => encodeURIComponent(String(part)))
+		.join('|');
+}
+
 interface KeyEntry {
 	secret?: string;
 	fetchedAt: number;
 	attemptedAt: number;
+	/** The last lookup failed (Didit unreachable, an error, no key): the cached key may be outdated. */
+	lookupFailed?: boolean;
 	inflight?: Promise<string>;
 }
 
@@ -48,6 +66,11 @@ export class SigningKeyCache {
 		);
 	}
 
+	/** Whether the most recent lookup for this registration failed. */
+	lastLookupFailed(id: string): boolean {
+		return this.entries.get(id)?.lookupFailed === true;
+	}
+
 	/** Runs one shared lookup; concurrent callers join it. Throws RefreshNotAllowedError in the cooldown. */
 	async refresh(id: string, now: number, fetchKey: () => Promise<string>): Promise<string> {
 		const entry = this.entries.get(id) ?? { fetchedAt: 0, attemptedAt: -Infinity };
@@ -57,7 +80,13 @@ export class SigningKeyCache {
 			throw new RefreshNotAllowedError();
 		entry.attemptedAt = now;
 		entry.inflight = (async () => {
-			const secret = await fetchKey();
+			let secret = '';
+			try {
+				secret = await fetchKey();
+			} finally {
+				// Didit unreachable, an error, or no key: remember it until a lookup succeeds.
+				if (!secret) entry.lookupFailed = true;
+			}
 			if (!secret) throw new Error('Didit returned no signing key');
 			this.set(id, secret, now);
 			return secret;
@@ -73,6 +102,7 @@ export class SigningKeyCache {
 		const entry = this.entries.get(id) ?? { fetchedAt: now, attemptedAt: now };
 		entry.secret = secret;
 		entry.fetchedAt = now;
+		entry.lookupFailed = false;
 		this.entries.set(id, entry);
 	}
 

@@ -70,6 +70,7 @@ export const NODE: INode = {
 	typeVersion: 1,
 	position: [0, 0],
 	parameters: {},
+	credentials: { diditApi: { id: 'cred-1', name: 'Didit API' } },
 };
 
 export const CREDENTIALS = { apiKey: 'test-api-key', baseUrl: 'https://verification.didit.me' };
@@ -93,6 +94,7 @@ export function fakeContext(options: {
 	request?: { headers: Record<string, string>; rawBody?: Buffer; body?: unknown };
 	workflow?: { id?: string; name?: string };
 	credentials?: IDataObject;
+	node?: INode;
 }): FakeContext {
 	const requests: IHttpRequestOptions[] = [];
 	const staticData = options.staticData ?? {};
@@ -100,6 +102,33 @@ export function fakeContext(options: {
 		Array.isArray(options.params) ? options.params[i] : options.params;
 	const queue = Array.isArray(options.respond) ? [...options.respond] : undefined;
 	const responses: { status?: number; body?: unknown } = {};
+	const listeners: Record<string, Array<() => void>> = {};
+	// Stands in for the Express response n8n gives the webhook: finish() simulates n8n's own answer.
+	const res = {
+		statusCode: 200,
+		writableFinished: false,
+		status(code: number) {
+			responses.status = code;
+			res.statusCode = code;
+			return res;
+		},
+		json(body: unknown) {
+			responses.body = body;
+			return res;
+		},
+		once(event: string, listener: () => void) {
+			(listeners[event] ??= []).push(listener);
+			return res;
+		},
+		finish(statusCode = 200) {
+			res.statusCode = statusCode;
+			res.writableFinished = true;
+			for (const event of ['finish', 'close']) for (const l of listeners[event] ?? []) l();
+		},
+		abort() {
+			for (const l of listeners.close ?? []) l();
+		},
+	};
 
 	const ctx = {
 		getInputData: () =>
@@ -115,7 +144,7 @@ export function fakeContext(options: {
 			}
 			return value;
 		},
-		getNode: () => NODE,
+		getNode: () => options.node ?? NODE,
 		getCredentials: async () => options.credentials ?? CREDENTIALS,
 		continueOnFail: () => options.continueOnFail ?? false,
 		getWorkflowStaticData: () => staticData,
@@ -123,19 +152,8 @@ export function fakeContext(options: {
 		getWorkflow: () => options.workflow ?? { id: 'wf-1', name: 'KYC onboarding' },
 		getRequestObject: () => options.request ?? { headers: {} },
 		getBodyData: () => options.request?.body ?? {},
-		getResponseObject: () => {
-			const res = {
-				status(code: number) {
-					responses.status = code;
-					return res;
-				},
-				json(body: unknown) {
-					responses.body = body;
-					return res;
-				},
-			};
-			return res;
-		},
+		getResponseObject: () => res,
+		res,
 		response: responses,
 		helpers: {
 			httpRequestWithAuthentication: async (credential: string, request: IHttpRequestOptions) => {

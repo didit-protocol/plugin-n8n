@@ -11,7 +11,7 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workf
 
 import { diditApiRequest } from '../Didit/GenericFunctions';
 import { verifyDiditSignature } from './signature';
-import { eventLedger, signingKeys } from './state';
+import { eventLedger, registrationKey, signingKeys } from './state';
 
 /**
  * What the workflow keeps: the destination and the address it was registered for. Never the signing
@@ -40,14 +40,56 @@ function isNotFound(error: unknown): boolean {
 	return String(e?.httpCode ?? '') === '404';
 }
 
+/**
+ * Where this trigger keeps its signing key and event records in n8n's memory: scoped to the workflow,
+ * this node, its credential and the destination, so no other trigger can use or suppress them.
+ */
+function stateKey(context: IHookFunctions | IWebhookFunctions, destinationId: string): string {
+	const node = context.getNode();
+	return registrationKey({
+		workflowId: context.getWorkflow().id,
+		nodeId: node.id,
+		credentialId: node.credentials?.diditApi?.id,
+		destinationId,
+	});
+}
+
 /** Forgets a destination locally. Never deletes it in Didit. */
-function forget(staticData: TriggerStaticData): void {
+function forget(context: IHookFunctions, staticData: TriggerStaticData): void {
 	if (staticData.destinationId) {
-		signingKeys.forget(staticData.destinationId);
-		eventLedger.clear(`${staticData.destinationId}:`);
+		const key = stateKey(context, staticData.destinationId);
+		signingKeys.forget(key);
+		eventLedger.clear(`${key}#`);
 	}
 	delete staticData.destinationId;
 	delete staticData.destinationUrl;
+}
+
+function rememberKey(
+	context: IHookFunctions,
+	destinationId: string,
+	destination: IDataObject,
+): void {
+	if (typeof destination.secret_shared_key === 'string' && destination.secret_shared_key) {
+		signingKeys.set(
+			stateKey(context, destinationId),
+			destination.secret_shared_key,
+			Math.floor(Date.now() / 1000),
+		);
+	}
+}
+
+/** The destination as Didit holds it now, or undefined when it no longer exists. */
+async function readDestination(
+	context: IHookFunctions,
+	id: string,
+): Promise<IDataObject | undefined> {
+	try {
+		return (await diditApiRequest.call(context, 'GET', destinationPath(id))) as IDataObject;
+	} catch (error) {
+		if (isNotFound(error)) return undefined;
+		throw new NodeApiError(context.getNode(), error as JsonObject);
+	}
 }
 
 async function deleteDestination(context: IHookFunctions, id: string): Promise<void> {
@@ -67,6 +109,23 @@ function respond(
 	const res = context.getResponseObject();
 	res.status(status).json({ message });
 	return { noWebhookResponse: true };
+}
+
+/**
+ * n8n answers this delivery only after it has created the execution (or with an error when it could
+ * not). Mark the event processed on a successful answer; otherwise release it so Didit's retry runs.
+ */
+function settleWhenAnswered(context: IWebhookFunctions, eventKey: string): void {
+	const res = context.getResponseObject();
+	let settled = false;
+	const settle = (ok: boolean) => {
+		if (settled) return;
+		settled = true;
+		if (ok) eventLedger.complete(eventKey, Math.floor(Date.now() / 1000));
+		else eventLedger.release(eventKey);
+	};
+	res.once('finish', () => settle(res.statusCode < 300));
+	res.once('close', () => settle(res.writableFinished && res.statusCode < 300));
 }
 
 export class DiditTrigger implements INodeType {
@@ -164,44 +223,40 @@ export class DiditTrigger implements INodeType {
 				// Registered for another address (for example a copied database): not this instance's to
 				// change or delete. Register a destination of our own instead.
 				if (staticData.destinationUrl && staticData.destinationUrl !== webhookUrl) {
-					forget(staticData);
+					forget(this, staticData);
 					return false;
 				}
-				let destination: IDataObject;
-				try {
-					destination = (await diditApiRequest.call(
-						this,
-						'GET',
-						destinationPath(id),
-					)) as IDataObject;
-				} catch (error) {
-					if (isNotFound(error)) {
-						forget(staticData);
-						return false;
-					}
-					throw new NodeApiError(this.getNode(), error as JsonObject);
-				}
-				if (destination.url !== webhookUrl) {
-					forget(staticData);
+				const destination = await readDestination(this, id);
+				if (!destination || destination.url !== webhookUrl) {
+					forget(this, staticData);
 					return false;
 				}
-				const events = [...(this.getNodeParameter('events') as string[])].sort();
+				const events = this.getNodeParameter('events') as string[];
 				const subscribed = [...((destination.subscribed_events as string[]) ?? [])].sort();
 				const ready =
-					JSON.stringify(events) === JSON.stringify(subscribed) &&
+					JSON.stringify([...events].sort()) === JSON.stringify(subscribed) &&
 					destination.enabled === true &&
 					destination.webhook_version === 'v3';
+				let current = destination;
 				if (!ready) {
-					// Ours (same address) but disabled, on another payload version or other events:
-					// replace it with a correct registration rather than report a trigger that gets nothing.
-					await deleteDestination(this, id);
-					forget(staticData);
-					return false;
+					// Ours (same address) but paused, on another payload version or other events: correct it
+					// in place. Deleting it would also delete its signing key and delivery history in Didit.
+					try {
+						current = (await diditApiRequest.call(this, 'PATCH', destinationPath(id), {
+							enabled: true,
+							webhook_version: 'v3',
+							subscribed_events: events,
+						})) as IDataObject;
+					} catch (error) {
+						if (isNotFound(error)) {
+							forget(this, staticData);
+							return false;
+						}
+						throw new NodeApiError(this.getNode(), error as JsonObject);
+					}
 				}
 				staticData.destinationUrl = webhookUrl;
-				if (typeof destination.secret_shared_key === 'string' && destination.secret_shared_key) {
-					signingKeys.set(id, destination.secret_shared_key, Math.floor(Date.now() / 1000));
-				}
+				rememberKey(this, id, current?.secret_shared_key ? current : destination);
 				return true;
 			},
 
@@ -234,40 +289,23 @@ export class DiditTrigger implements INodeType {
 				const staticData = staticDataOf(this);
 				staticData.destinationId = String(destination.uuid);
 				staticData.destinationUrl = webhookUrl;
-				if (typeof destination.secret_shared_key === 'string' && destination.secret_shared_key) {
-					signingKeys.set(
-						staticData.destinationId,
-						destination.secret_shared_key,
-						Math.floor(Date.now() / 1000),
-					);
-				}
+				rememberKey(this, staticData.destinationId, destination);
 				return true;
 			},
 
 			async delete(this: IHookFunctions): Promise<boolean> {
 				const staticData = staticDataOf(this);
 				const id = staticData.destinationId;
-				if (id) {
-					const webhookUrl = this.getNodeWebhookUrl('default') as string;
-					let owned = staticData.destinationUrl === webhookUrl;
-					if (!staticData.destinationUrl) {
-						// Registered by an earlier build that did not record the address: check it first.
-						try {
-							const destination = (await diditApiRequest.call(
-								this,
-								'GET',
-								destinationPath(id),
-							)) as IDataObject;
-							owned = destination.url === webhookUrl;
-						} catch (error) {
-							if (!isNotFound(error)) throw new NodeApiError(this.getNode(), error as JsonObject);
-							owned = false;
-						}
-					}
-					// A failure is thrown, with the ID kept, so n8n reports it and the next attempt retries.
-					if (owned) await deleteDestination(this, id);
+				const webhookUrl = this.getNodeWebhookUrl('default') as string;
+				// Recorded for another address (for example a copied database): never this instance's.
+				if (id && (!staticData.destinationUrl || staticData.destinationUrl === webhookUrl)) {
+					// Always ask Didit where the destination points now: it may have been moved to another
+					// instance since this one registered it. A failure is thrown, with the ID kept, so n8n
+					// reports it and the next attempt retries.
+					const destination = await readDestination(this, id);
+					if (destination?.url === webhookUrl) await deleteDestination(this, id);
 				}
-				forget(staticData);
+				forget(this, staticData);
 				return true;
 			},
 		},
@@ -296,6 +334,7 @@ export class DiditTrigger implements INodeType {
 			)) as IDataObject;
 			return typeof destination.secret_shared_key === 'string' ? destination.secret_shared_key : '';
 		};
+		const key = stateKey(this, id);
 		const verify = (secret: string) =>
 			verifyDiditSignature({ headers: req.headers, rawBody, body, secret, now });
 		// Didit retries 5xx but never 401: when the key cannot be looked up, ask for a retry.
@@ -303,10 +342,10 @@ export class DiditTrigger implements INodeType {
 			respond(this, 503, 'Cannot check the signature right now; Didit will retry this delivery');
 
 		let refreshed = false;
-		let secret = signingKeys.fresh(id, now);
+		let secret = signingKeys.fresh(key, now);
 		if (!secret) {
 			try {
-				secret = await signingKeys.refresh(id, now, fetchKey);
+				secret = await signingKeys.refresh(key, now, fetchKey);
 				refreshed = true;
 			} catch {
 				return unavailable();
@@ -315,15 +354,15 @@ export class DiditTrigger implements INodeType {
 		let result = verify(secret);
 		// The key may have been rotated in the Business Console since it was cached: look it up again,
 		// at most once a minute per destination however many deliveries fail.
-		if (
-			!result.valid &&
-			result.reason === 'mismatch' &&
-			!refreshed &&
-			signingKeys.mayRefresh(id, now)
-		) {
-			try {
-				result = verify(await signingKeys.refresh(id, now, fetchKey));
-			} catch {
+		if (!result.valid && result.reason === 'mismatch' && !refreshed) {
+			if (signingKeys.mayRefresh(key, now)) {
+				try {
+					result = verify(await signingKeys.refresh(key, now, fetchKey));
+				} catch {
+					return unavailable();
+				}
+			} else if (signingKeys.lastLookupFailed(key)) {
+				// The last lookup failed, so the cached key may be outdated: this mismatch proves nothing yet.
 				return unavailable();
 			}
 		}
@@ -339,8 +378,14 @@ export class DiditTrigger implements INodeType {
 		}
 
 		const eventId = payload.event_id ? String(payload.event_id) : undefined;
-		if (eventId && !eventLedger.claim(`${id}:${eventId}`, now)) {
-			return respond(this, 200, 'Duplicate event; already processed');
+		if (eventId) {
+			const eventKey = `${key}#${eventId}`;
+			const claim = eventLedger.claim(eventKey, now);
+			if (claim === 'duplicate') return respond(this, 200, 'Duplicate event; already processed');
+			if (claim === 'in-progress') {
+				return respond(this, 503, 'This event is being processed; Didit will retry this delivery');
+			}
+			settleWhenAnswered(this, eventKey);
 		}
 
 		return { workflowData: [this.helpers.returnJsonArray([payload])] };

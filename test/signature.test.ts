@@ -5,6 +5,7 @@ import {
 	canonicalJson,
 	compareCodePoints,
 	EventLedger,
+	parseLossless,
 	verifyDiditSignature,
 } from '../nodes/DiditTrigger/signature';
 
@@ -201,6 +202,34 @@ describe('verifyDiditSignature', () => {
 		}
 	});
 
+	it('keeps whole numbers beyond 2^53 exact, and passes them on as their digits', () => {
+		// Python signs the integer with every digit; JavaScript numbers would round it to ...992.
+		const big =
+			'{"event_id":"e","metadata":{"account_id":9007199254740993,"ids":[12345678901234567890]},' +
+			`"status":"Approved","timestamp":${NOW},"webhook_type":"status.updated"}`;
+		for (const signature of [
+			{ 'x-signature-v2': hmac(SIGNING_KEY, big) },
+			{ 'x-signature': hmac(SIGNING_KEY, big) },
+		]) {
+			const result = verifyDiditSignature({
+				headers: headers(signature),
+				rawBody: Buffer.from(big),
+				body: JSON.parse(big),
+				secret: SIGNING_KEY,
+				now: NOW,
+			});
+			expect(result.valid).toBe(true);
+			if (result.valid) {
+				expect(result.payload.metadata).toEqual({
+					account_id: '9007199254740993',
+					ids: ['12345678901234567890'],
+				});
+				expect(result.payload.timestamp).toBe(NOW);
+			}
+		}
+		expect(canonicalJson(parseLossless(big))).toBe(big);
+	});
+
 	it('rejects missing headers and never accepts the deprecated X-Signature-Simple', () => {
 		const parsed = JSON.parse(rawBody);
 		expect(
@@ -230,27 +259,46 @@ describe('verifyDiditSignature', () => {
 });
 
 describe('EventLedger', () => {
-	it('claims an event once and frees it after the window', () => {
+	it('records an event once it started, and frees it after the window', () => {
 		const ledger = new EventLedger(100, 10);
-		expect(ledger.claim('d:evt-1', NOW)).toBe(true);
-		expect(ledger.claim('d:evt-1', NOW + 60)).toBe(false);
-		expect(ledger.claim('d:evt-1', NOW + 101)).toBe(true);
+		expect(ledger.claim('d#evt-1', NOW)).toBe('claimed');
+		ledger.complete('d#evt-1', NOW);
+		expect(ledger.claim('d#evt-1', NOW + 60)).toBe('duplicate');
+		expect(ledger.claim('d#evt-1', NOW + 101)).toBe('claimed');
 	});
 
-	it('stays bounded, dropping the oldest claims first', () => {
+	it('releases a claim whose handoff failed, and gives up a pending one after its timeout', () => {
+		const ledger = new EventLedger(1000, 10, 120);
+		expect(ledger.claim('d#evt-1', NOW)).toBe('claimed');
+		expect(ledger.claim('d#evt-1', NOW + 1)).toBe('in-progress');
+		ledger.release('d#evt-1');
+		expect(ledger.claim('d#evt-1', NOW + 2)).toBe('claimed');
+		expect(ledger.claim('d#evt-1', NOW + 123)).toBe('claimed');
+		// Releasing never forgets an event that already started.
+		ledger.complete('d#evt-1', NOW + 124);
+		ledger.release('d#evt-1');
+		expect(ledger.claim('d#evt-1', NOW + 125)).toBe('duplicate');
+	});
+
+	it('stays bounded, dropping the oldest records first', () => {
 		const ledger = new EventLedger(1000, 10);
-		for (let i = 0; i < 25; i++) ledger.claim(`d:evt-${i}`, NOW + i);
+		for (let i = 0; i < 25; i++) {
+			ledger.claim(`d#evt-${i}`, NOW + i);
+			ledger.complete(`d#evt-${i}`, NOW + i);
+		}
 		expect(ledger.size).toBe(10);
-		expect(ledger.claim('d:evt-24', NOW + 30)).toBe(false);
-		expect(ledger.claim('d:evt-0', NOW + 30)).toBe(true);
+		expect(ledger.claim('d#evt-24', NOW + 30)).toBe('duplicate');
+		expect(ledger.claim('d#evt-0', NOW + 30)).toBe('claimed');
 	});
 
-	it('clears one destination only', () => {
+	it('clears one registration only', () => {
 		const ledger = new EventLedger();
-		ledger.claim('a:1', NOW);
-		ledger.claim('b:1', NOW);
-		ledger.clear('a:');
-		expect(ledger.claim('a:1', NOW)).toBe(true);
-		expect(ledger.claim('b:1', NOW)).toBe(false);
+		for (const key of ['a#1', 'b#1']) {
+			ledger.claim(key, NOW);
+			ledger.complete(key, NOW);
+		}
+		ledger.clear('a#');
+		expect(ledger.claim('a#1', NOW)).toBe('claimed');
+		expect(ledger.claim('b#1', NOW)).toBe('duplicate');
 	});
 });
