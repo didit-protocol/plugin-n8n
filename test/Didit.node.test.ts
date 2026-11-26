@@ -750,7 +750,13 @@ describe('Didit node errors', () => {
 		const { requests } = await run(
 			[
 				{ resource: 'transaction', operation: 'get', transactionUuid: 'x' },
-				{ resource: 'session', operation: 'generatePdf', sessionId: SESSION },
+				{
+					resource: 'session',
+					operation: 'generatePdf',
+					sessionId: SESSION,
+					binaryPropertyName: 'report',
+					reportLanguage: 'en',
+				},
 			],
 			[{}, Buffer.from('%PDF')],
 		);
