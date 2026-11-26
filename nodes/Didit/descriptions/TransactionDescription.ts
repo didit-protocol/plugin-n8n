@@ -123,7 +123,9 @@ export const transactionFields: INodeProperties[] = [
 		placeholder: 'ETH',
 		description:
 			'Blockchain network of the asset, such as BTC, ETH, SOL, TRON, BASE, ARB or OP. Always set it for tokens that exist on several networks, such as USDT or USDC.',
-		displayOptions: { show: { resource: ['transaction'], operation: ['create'], currencyKind: ['crypto'] } },
+		displayOptions: {
+			show: { resource: ['transaction'], operation: ['create'], currencyKind: ['crypto'] },
+		},
 	},
 	{
 		displayName: 'Subject Vendor Data',
