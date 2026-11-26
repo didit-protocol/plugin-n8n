@@ -42,7 +42,6 @@ export type VerifyResult =
 export class JsonInteger {
 	constructor(readonly digits: string) {}
 }
-	  };
 
 /**
  * Orders strings by Unicode code point, as Python's `sort_keys=True` does. JavaScript's default sort
