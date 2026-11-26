@@ -136,6 +136,9 @@ export async function diditApiRequest<T = IDataObject>(
 		url: `${baseUrl}${path}`,
 		json: !options.binary,
 		headers: { Accept: options.binary ? 'application/pdf' : 'application/json' },
+		// Never follow a redirect: the next hop could be plain HTTP or another host, and n8n would send the
+		// API key (and the body) there as well. Didit's API does not redirect.
+		disableFollowRedirect: true,
 	};
 	if (body !== undefined && Object.keys(body).length > 0) request.body = body;
 	if (qs !== undefined && Object.keys(qs).length > 0) request.qs = qs;
@@ -153,6 +156,15 @@ export async function diditApiRequest<T = IDataObject>(
 		const explanation = describeHttpStatus(status);
 		const reason = diditErrorReason(error as JsonObject);
 		const message = reason ? `Didit: ${reason}` : explanation;
+		if (error instanceof NodeApiError) {
+			// n8n's helper already threw its own NodeApiError, and wrapping it again returns it unchanged:
+			// add Didit's reason and the item to that error instead.
+			if (message) error.message = message;
+			if (reason && explanation) error.description = explanation;
+			if (status) error.httpCode = String(status);
+			if (options.itemIndex !== undefined) error.context.itemIndex = options.itemIndex;
+			throw error;
+		}
 		throw new NodeApiError(this.getNode(), error as JsonObject, {
 			...(message ? { message } : {}),
 			...(reason && explanation ? { description: explanation } : {}),

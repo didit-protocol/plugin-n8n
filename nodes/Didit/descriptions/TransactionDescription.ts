@@ -99,6 +99,33 @@ export const transactionFields: INodeProperties[] = [
 		displayOptions: create,
 	},
 	{
+		displayName: 'Currency Kind',
+		name: 'currencyKind',
+		type: 'options',
+		default: 'fiat',
+		options: [
+			{ name: 'Fiat Money', value: 'fiat' },
+			{
+				name: 'Crypto Asset',
+				value: 'crypto',
+				description:
+					'Marks the transaction as crypto, so the wallet screening set up for your application runs',
+			},
+		],
+		description: 'Whether Currency is a fiat currency or a crypto asset',
+		displayOptions: create,
+	},
+	{
+		displayName: 'Network',
+		name: 'cryptoChain',
+		type: 'string',
+		default: '',
+		placeholder: 'ETH',
+		description:
+			'Blockchain network of the asset, such as BTC, ETH, SOL, TRON, BASE, ARB or OP. Always set it for tokens that exist on several networks, such as USDT or USDC.',
+		displayOptions: { show: { resource: ['transaction'], operation: ['create'], currencyKind: ['crypto'] } },
+	},
+	{
 		displayName: 'Subject Vendor Data',
 		name: 'subjectVendorData',
 		type: 'string',

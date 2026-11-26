@@ -32,7 +32,7 @@ export class DiditApi implements ICredentialType {
 			type: 'string',
 			default: 'https://verification.didit.me',
 			description:
-				'Leave the default unless Didit gave you another API address. It must start with https://: the key is never sent unencrypted.',
+				'Leave the default unless Didit gave you another API address. It must start with https://: the key is never sent unencrypted, and an http:// address fails the credential test.',
 		},
 	];
 
@@ -47,12 +47,15 @@ export class DiditApi implements ICredentialType {
 
 	test: ICredentialTestRequest = {
 		request: {
-			// Always HTTPS: an http:// address is upgraded here and refused by the node, so the key never
-			// travels in clear text.
+			// Tests the address exactly as the node will use it. One that does not start with https:// is
+			// refused as the node refuses it: the test goes to an address that cannot resolve, whose name
+			// says why, and the key is never sent unencrypted.
 			baseURL:
-				'={{"https://" + String($credentials.baseUrl || "https://verification.didit.me").trim().replace(/^[a-z]+:\\/\\//i, "").replace(/\\/+$/, "")}}',
+				'={{ /^https:\\/\\//i.test(String($credentials.baseUrl || "https://verification.didit.me").trim()) ? String($credentials.baseUrl || "https://verification.didit.me").trim().replace(/\\/+$/, "") : "https://base-url-must-start-with-https.invalid" }}',
 			url: '/v3/workflows/',
 			qs: { limit: 1 },
+			// A redirect could send the key to a plain-HTTP or another address.
+			disableFollowRedirect: true,
 		},
 		rules: [
 			{

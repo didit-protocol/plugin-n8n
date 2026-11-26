@@ -94,11 +94,7 @@ export const phoneFields: INodeProperties[] = [
 				options: [
 					{ name: 'RCS', value: 'rcs' },
 					{ name: 'SMS', value: 'sms' },
-					{ name: 'Telegram', value: 'telegram' },
-					{ name: 'Viber', value: 'viber' },
 					{ name: 'Voice', value: 'voice' },
-					{ name: 'WhatsApp', value: 'whatsapp' },
-					{ name: 'Zalo', value: 'zalo' },
 				],
 				description:
 					'Channel to try first. Didit falls back to another channel when it is unavailable.',

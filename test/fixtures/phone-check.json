@@ -15,7 +15,7 @@
     },
     "is_disposable": false,
     "is_virtual": false,
-    "verification_method": "whatsapp",
+    "verification_method": "sms",
     "verification_attempts": 1,
     "verified_at": "2026-06-12T01:24:47.311323Z",
     "warnings": [],
@@ -26,8 +26,8 @@
         "details": {
           "status": "Success",
           "reason": null,
-          "channel": "whatsapp",
-          "actual_channel": "whatsapp",
+          "channel": "sms",
+          "actual_channel": "sms",
           "attempt": 0,
           "delivery_status": "delivered"
         },
@@ -37,7 +37,7 @@
         "type": "PHONE_DELIVERY_DELIVERED",
         "timestamp": "2026-06-12T01:23:43.118220+00:00",
         "details": {
-          "channel": "whatsapp",
+          "channel": "sms",
           "status": "delivered",
           "attempt": 0
         },
