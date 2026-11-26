@@ -266,6 +266,7 @@ describe('Didit Trigger deliveries', () => {
 		signingKeys.set(KEY, SECRET, NOW);
 		const first = deliver(signedDelivery(statusEvent));
 		expect((await trigger.webhook.call(first.ctx)).workflowData).toBeDefined();
+		first.ctx.res.finish(200); // n8n started the execution and answered
 
 		// Didit re-signs a retry with a fresh timestamp but keeps event_id.
 		vi.setSystemTime((NOW + 60) * 1000);
@@ -278,6 +279,76 @@ describe('Didit Trigger deliveries', () => {
 			status: 200,
 			body: { message: 'Duplicate event; already processed' },
 		});
+	});
+
+	it('lets Didit retry an event n8n failed to start, and marks it processed only once it starts', async () => {
+		signingKeys.set(KEY, SECRET, NOW);
+		const failed = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(failed.ctx)).workflowData).toBeDefined();
+		failed.ctx.res.finish(500); // n8n could not create the execution
+
+		const dropped = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(dropped.ctx)).workflowData).toBeDefined();
+		dropped.ctx.res.abort(); // the connection closed before n8n answered
+
+		const retry = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(retry.ctx)).workflowData).toBeDefined();
+		retry.ctx.res.finish(200);
+
+		const again = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(again.ctx)).workflowData).toBeUndefined();
+		expect(again.ctx.response.status).toBe(200);
+	});
+
+	it('asks Didit to retry a copy that arrives while the first is still being handed over', async () => {
+		signingKeys.set(KEY, SECRET, NOW);
+		const first = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(first.ctx)).workflowData).toBeDefined();
+
+		const overlap = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(overlap.ctx)).workflowData).toBeUndefined();
+		expect(overlap.ctx.response.status).toBe(503);
+
+		// A handoff that never reported back is given up after two minutes.
+		vi.setSystemTime((NOW + 121) * 1000);
+		const later = deliver(
+			signedDelivery({ ...statusEvent, timestamp: NOW + 121 }, SECRET, NOW + 121),
+		);
+		expect((await trigger.webhook.call(later.ctx)).workflowData).toBeDefined();
+	});
+
+	it('keeps signing keys and event records apart for triggers sharing a destination ID', async () => {
+		const otherNode = { ...NODE, credentials: { diditApi: { id: 'cred-2', name: 'Other' } } };
+		signingKeys.set(KEY, SECRET, NOW);
+		signingKeys.set(
+			registrationKey({
+				workflowId: 'wf-1',
+				nodeId: 'node-1',
+				credentialId: 'cred-2',
+				destinationId: 'dest-1',
+			}),
+			'other-secret',
+			NOW,
+		);
+		const other = (body: IDataObject, secret: string) =>
+			fakeContext({
+				params: { events: ['status.updated'] },
+				request: signedDelivery(body, secret),
+				staticData: registered(),
+				node: otherNode,
+			});
+
+		// This trigger's key does not authenticate deliveries for the other registration.
+		const forged = other(statusEvent, SECRET);
+		expect((await trigger.webhook.call(forged.ctx)).workflowData).toBeUndefined();
+		expect(forged.ctx.response.status).toBe(401);
+
+		// The same event_id processed by one trigger does not suppress it in the other.
+		const mine = deliver(signedDelivery(statusEvent));
+		expect((await trigger.webhook.call(mine.ctx)).workflowData).toBeDefined();
+		mine.ctx.res.finish(200);
+		const theirs = other(statusEvent, 'other-secret');
+		expect((await trigger.webhook.call(theirs.ctx)).workflowData).toBeDefined();
 	});
 
 	it('starts the workflow once for two overlapping deliveries of one event', async () => {
@@ -363,6 +434,22 @@ describe('Didit Trigger deliveries', () => {
 		]);
 		expect((await trigger.webhook.call(rotated.ctx)).workflowData).toBeUndefined();
 		expect(rotated.ctx.response.status).toBe(503);
+
+		// The next mismatching delivery inside the cooldown still sees that cached key: since the last
+		// lookup failed, it is asked to retry (503), never refused for good (401).
+		const next = deliver(signedDelivery({ ...statusEvent, event_id: 'evt-9' }, 'rotated-secret'));
+		expect((await trigger.webhook.call(next.ctx)).workflowData).toBeUndefined();
+		expect(next.ctx.response.status).toBe(503);
+		expect(next.requests).toHaveLength(0);
+
+		// After the cooldown a successful lookup that still finds a bad signature answers 401.
+		vi.setSystemTime((NOW + 61) * 1000);
+		const forged = deliver(
+			signedDelivery({ ...statusEvent, timestamp: NOW + 61 }, 'forged-secret', NOW + 61),
+			[{ secret_shared_key: 'rotated-secret' }],
+		);
+		expect((await trigger.webhook.call(forged.ctx)).workflowData).toBeUndefined();
+		expect(forged.ctx.response.status).toBe(401);
 	});
 
 	it('answers 503 when the trigger has no destination yet', async () => {
