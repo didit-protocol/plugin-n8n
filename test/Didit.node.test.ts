@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { DiditApi } from '../credentials/DiditApi.credentials';
 import { Didit } from '../nodes/Didit/Didit.node';
-import { fakeContext, fixture, httpError } from './helpers';
+import { DiditTrigger } from '../nodes/DiditTrigger/DiditTrigger.node';
+import { NODE, fakeContext, fixture, httpError } from './helpers';
 
 const BASE = 'https://verification.didit.me';
 const SESSION = '11111111-2222-3333-4444-555555555555';
@@ -584,6 +585,24 @@ describe('Didit node operations', () => {
 		}
 	});
 
+	it('transaction: marks a crypto transfer and its network so wallet screening runs', async () => {
+		const { requests } = await run(
+			txn({ category: 'finance', currency: 'USDT', currencyKind: 'crypto', cryptoChain: ' tron ' }),
+			[fixture('transaction-create')],
+		);
+		const details = (requests[0].body as IDataObject).transaction_details as IDataObject;
+		expect(details.currency_kind).toBe('crypto');
+		expect(details.crypto_params).toEqual({ crypto_chain: 'TRON' });
+
+		// Fiat (the default) sends neither field, even if a network was left in the parameters.
+		const fiat = await run(txn({ currency: 'EUR', cryptoChain: 'ETH' }), [
+			fixture('transaction-create'),
+		]);
+		const fiatDetails = (fiat.requests[0].body as IDataObject).transaction_details as IDataObject;
+		expect(fiatDetails).not.toHaveProperty('currency_kind');
+		expect(fiatDetails).not.toHaveProperty('crypto_params');
+	});
+
 	it('load options: lists', async () => {
 		const response = fixture('lists-list');
 		const { ctx } = fakeContext({ params: {}, respond: [response] });
@@ -624,6 +643,28 @@ describe('Didit node errors', () => {
 		expect(output[0].json.error).toBe(
 			'Didit: Not enough credits for a registry search. (insufficient_credits)',
 		);
+	});
+
+	it('keeps Didit’s reason and the item on the error n8n’s own request helper throws', async () => {
+		// n8n's authenticated helper throws a NodeApiError itself; wrapping it again would return it unchanged.
+		const wrapped = new NodeApiError(
+			NODE,
+			httpError(403, { detail: 'Not enough credits.', code: 'insufficient_credits' }) as never,
+		);
+		const failure = await run(
+			[
+				{ resource: 'session', operation: 'getDecision', sessionId: SESSION },
+				{ resource: 'session', operation: 'getDecision', sessionId: SESSION },
+			],
+			[fixture('session-decision'), wrapped],
+		).catch((error: unknown) => error);
+		expect(failure).toBe(wrapped);
+		expect(wrapped).toMatchObject({
+			message: 'Didit: Not enough credits. (insufficient_credits)',
+			description: expect.stringMatching(/no access to this resource/),
+			httpCode: '403',
+		});
+		expect(wrapped.context.itemIndex).toBe(1);
 	});
 
 	it('falls back to the status explanation when Didit gives no reason', async () => {
@@ -704,6 +745,27 @@ describe('Didit node errors', () => {
 		);
 		expect(JSON.stringify(requests)).not.toContain('test-api-key');
 	});
+
+	it('never follows a redirect that could carry the API key elsewhere', async () => {
+		const { requests } = await run(
+			[
+				{ resource: 'transaction', operation: 'get', transactionUuid: 'x' },
+				{ resource: 'session', operation: 'generatePdf', sessionId: SESSION },
+			],
+			[{}, Buffer.from('%PDF')],
+		);
+		expect(requests).toHaveLength(2);
+		for (const request of requests) expect(request.disableFollowRedirect).toBe(true);
+	});
+});
+
+describe('Customer-facing text', () => {
+	it('names no messaging app or other supplier in any option or description', () => {
+		const text = JSON.stringify([new Didit().description, new DiditTrigger().description]);
+		for (const name of ['telegram', 'whatsapp', 'viber', 'zalo', 'signal', 'imessage']) {
+			expect(text.toLowerCase()).not.toMatch(new RegExp(`\\b${name}\\b`));
+		}
+	});
 });
 
 describe('Didit API credential', () => {
@@ -714,7 +776,7 @@ describe('Didit API credential', () => {
 			properties: { headers: { 'x-api-key': '={{$credentials.apiKey}}' } },
 		});
 		expect(credential.test.request.url).toBe('/v3/workflows/');
-		expect(credential.test.request.baseURL).toMatch(/^=\{\{"https:\/\/" \+/);
+		expect(credential.test.request.disableFollowRedirect).toBe(true);
 		const rules = (credential.test.rules ?? []) as Array<{
 			properties: { value: number; message: string };
 		}>;
@@ -727,5 +789,20 @@ describe('Didit API credential', () => {
 		expect(credential.properties.find((p) => p.name === 'apiKey')?.typeOptions?.password).toBe(
 			true,
 		);
+	});
+
+	it('tests the address the node will use, and refuses http:// as the node does', () => {
+		const expression = String(new DiditApi().test.request.baseURL);
+		const body = /^=\{\{([\s\S]*)\}\}$/.exec(expression)?.[1];
+		expect(body).toBeDefined();
+		// The expression is plain JavaScript over $credentials, as n8n evaluates it.
+		const baseUrlFor = new Function('$credentials', `return (${body});`) as (
+			credentials: IDataObject,
+		) => string;
+		expect(baseUrlFor({})).toBe(BASE);
+		expect(baseUrlFor({ baseUrl: ' https://eu.example.com/ ' })).toBe('https://eu.example.com');
+		for (const baseUrl of ['http://verification.didit.me', 'verification.didit.me', 'ftp://x']) {
+			expect(baseUrlFor({ baseUrl })).toBe('https://base-url-must-start-with-https.invalid');
+		}
 	});
 });
