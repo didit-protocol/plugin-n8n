@@ -159,11 +159,12 @@ export async function diditApiRequest<T = IDataObject>(
 		if (error instanceof NodeApiError) {
 			// n8n's helper already threw its own NodeApiError, and wrapping it again returns it unchanged:
 			// add Didit's reason and the item to that error instead.
-			if (message) error.message = message;
-			if (reason && explanation) error.description = explanation;
-			if (status) error.httpCode = String(status);
-			if (options.itemIndex !== undefined) error.context.itemIndex = options.itemIndex;
-			throw error;
+			const apiError = error;
+			if (message) apiError.message = message;
+			if (reason && explanation) apiError.description = explanation;
+			if (status) apiError.httpCode = String(status);
+			if (options.itemIndex !== undefined) apiError.context.itemIndex = options.itemIndex;
+			throw apiError;
 		}
 		throw new NodeApiError(this.getNode(), error as JsonObject, {
 			...(message ? { message } : {}),

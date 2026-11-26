@@ -80,15 +80,16 @@ export class SigningKeyCache {
 			throw new RefreshNotAllowedError();
 		entry.attemptedAt = now;
 		entry.inflight = (async () => {
+			let secret = '';
 			try {
-				const secret = await fetchKey();
-				if (!secret) throw new Error('Didit returned no signing key');
-				this.set(id, secret, now);
-				return secret;
-			} catch (error) {
-				entry.lookupFailed = true;
-				throw error;
+				secret = await fetchKey();
+			} finally {
+				// Didit unreachable, an error, or no key: remember it until a lookup succeeds.
+				if (!secret) entry.lookupFailed = true;
 			}
+			if (!secret) throw new Error('Didit returned no signing key');
+			this.set(id, secret, now);
+			return secret;
 		})();
 		try {
 			return await entry.inflight;

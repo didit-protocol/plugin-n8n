@@ -1,4 +1,6 @@
 import type { IDataObject } from 'n8n-workflow';
+// eslint-disable-next-line @n8n/community-nodes/no-restricted-imports -- test only; not in the published package
+import { runInNewContext } from 'vm';
 import { NodeApiError } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
@@ -802,9 +804,8 @@ describe('Didit API credential', () => {
 		const body = /^=\{\{([\s\S]*)\}\}$/.exec(expression)?.[1];
 		expect(body).toBeDefined();
 		// The expression is plain JavaScript over $credentials, as n8n evaluates it.
-		const baseUrlFor = new Function('$credentials', `return (${body});`) as (
-			credentials: IDataObject,
-		) => string;
+		const baseUrlFor = (credentials: IDataObject) =>
+			runInNewContext(`(${body})`, { $credentials: credentials, String }) as string;
 		expect(baseUrlFor({})).toBe(BASE);
 		expect(baseUrlFor({ baseUrl: ' https://eu.example.com/ ' })).toBe('https://eu.example.com');
 		for (const baseUrl of ['http://verification.didit.me', 'verification.didit.me', 'ftp://x']) {
