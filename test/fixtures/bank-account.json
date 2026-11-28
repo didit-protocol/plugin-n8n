@@ -1,0 +1,56 @@
+{
+  "id": "a71f0c2e-5d38-4b96-a1c4-3e9f8d2b7a10",
+  "connection_id": "5e1d2a70-3b94-4c1f-8a6e-d2f07b9c1e35",
+  "name": "Cuenta negocio",
+  "product": "Cuenta corriente empresas",
+  "type": "current",
+  "usage": "business",
+  "currency": "EUR",
+  "holder_name": "EMPRESA DE EJEMPLO SL",
+  "holders": [
+    {
+      "name": "EMPRESA DE EJEMPLO SL",
+      "role": "holder"
+    }
+  ],
+  "identifiers": {
+    "iban": "ES0000000000000000001332",
+    "bic": "XXXXESBBXXX",
+    "account_number": null,
+    "sort_code": null,
+    "other": []
+  },
+  "account_ref": "ar_f3c1a85e9d27b640c8e1",
+  "account_ref_previous": null,
+  "status": "open",
+  "scopes_granted": [
+    "accounts",
+    "balances",
+    "transactions"
+  ],
+  "sync": {
+    "last_synced_at": "2026-11-21T12:04:40Z",
+    "status": "ok",
+    "history_requested_from": "2025-11-21",
+    "history_available_from": "2026-01-02",
+    "pending_supported": true
+  },
+  "history_coverage": {
+    "requested_from": "2025-11-21",
+    "oldest_booking_date": "2026-01-02",
+    "covered_ranges": [
+      {
+        "from": "2026-01-02",
+        "to": "2026-11-21"
+      }
+    ],
+    "missing_ranges": [
+      {
+        "from": "2025-11-21",
+        "to": "2026-01-01"
+      }
+    ],
+    "status": "partial",
+    "extended_auth_used": false
+  }
+}
