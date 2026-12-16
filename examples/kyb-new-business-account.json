@@ -1,0 +1,205 @@
+{
+  "name": "Didit: KYB for a new business account",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "didit-new-business",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "830ad931-35e9-5b02-aae5-6cabce83bf35",
+      "name": "New Business Account",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "71f28425-a4ed-42d7-b860-c9c87d1e09a5",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Business Account Webhook Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "kyb",
+        "operation": "search",
+        "countryCode": "={{ $json.body.country_code }}",
+        "searchBy": "registration_number",
+        "searchValue": "={{ $json.body.registration_number }}",
+        "additionalFields": {
+          "vendor_data": "={{ $json.body.account_id }}"
+        }
+      },
+      "id": "a85f2cac-826f-5070-ac86-0f03327c9403",
+      "name": "Search Registry",
+      "type": "n8n-nodes-didit.didit",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "credentials": {
+        "diditApi": {
+          "id": "",
+          "name": "Didit API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "42555d34-7177-5f5c-83b6-1ae2595a1ed0",
+              "leftValue": "={{ $json.kyb_registry.companies.length > 0 ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dd787422-8abd-5b89-94c3-31c736208bfb",
+      "name": "Company Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "kyb",
+        "operation": "select",
+        "kybResponseId": "={{ $json.kyb_registry.companies[0].kyb_response_id }}",
+        "additionalFields": {
+          "vendor_data": "={{ $('New Business Account').item.json.body.account_id }}"
+        }
+      },
+      "id": "3d317595-b52f-51cc-93f0-4f0767f51341",
+      "name": "Select Company",
+      "type": "n8n-nodes-didit.didit",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -80
+      ],
+      "credentials": {
+        "diditApi": {
+          "id": "",
+          "name": "Didit API"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "bf5cb5f9-525d-57e2-bb8e-63a831236a4f",
+      "name": "Store Registry Data",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "369aee83-d579-5a72-9916-84f87fabac7f",
+      "name": "Ask for Company Documents",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Authenticate the sender\nThis webhook accepts only requests with the header you set in the **Business Account Webhook Header** credential (Header Auth). Create that credential with a long random value and configure your app to send it. Until you do, the workflow cannot be activated.\n\nBody: `country_code` (ISO 3166-1 alpha-2; for the United States add the state, such as `US-CA` or `US-DE`), `registration_number`, `account_id`.",
+        "height": 260,
+        "width": 420
+      },
+      "id": "31d08eb1-bdf7-5128-a379-629c56f86df5",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "New Business Account": {
+      "main": [
+        [
+          {
+            "node": "Search Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Registry": {
+      "main": [
+        [
+          {
+            "node": "Company Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Company Found?": {
+      "main": [
+        [
+          {
+            "node": "Select Company",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask for Company Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Company": {
+      "main": [
+        [
+          {
+            "node": "Store Registry Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
