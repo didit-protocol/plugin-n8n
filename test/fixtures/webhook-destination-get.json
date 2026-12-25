@@ -1,0 +1,33 @@
+{
+  "uuid": "11111111-2222-3333-4444-555555555555",
+  "label": "Production session webhooks",
+  "url": "https://yourapp.com/webhooks/didit",
+  "enabled": true,
+  "webhook_version": "v3",
+  "secret_shared_key": "tno2NTeRC1ZK3sBOYlBJDyEzBVENl3pQ1AcZyAW0xnQ",
+  "secret_last4": "0xnQ",
+  "previous_secret_expires_at": null,
+  "subscribed_events": [
+    "status.updated",
+    "data.updated"
+  ],
+  "created_by_email": null,
+  "created_by_name": null,
+  "created_at": "2026-01-04T08:00:00Z",
+  "updated_at": "2026-04-22T14:09:11Z",
+  "health_status": "healthy",
+  "failing_streak": 0,
+  "failing_since": null,
+  "last_success_at": "2026-05-17T09:21:18Z",
+  "environment": "live",
+  "summary": {
+    "total_deliveries": 12453,
+    "failed_deliveries": 14,
+    "error_rate_percentage": 0,
+    "min_response_time_ms": 41,
+    "avg_response_time_ms": 187,
+    "max_response_time_ms": 2103,
+    "last_delivery_at": "2026-05-17T09:21:18Z",
+    "metrics_window_days": 30
+  }
+}
