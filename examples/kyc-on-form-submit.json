@@ -43,7 +43,7 @@
       },
       "id": "699a7f58-da73-5977-82c4-6c77b14261e1",
       "name": "Create Verification Session",
-      "type": "n8n-nodes-didit.didit",
+      "type": "@didit-protocol/n8n-nodes-didit.didit",
       "typeVersion": 1,
       "position": [
         260,
@@ -124,7 +124,7 @@
       },
       "id": "769016b4-1701-5152-9573-90f52862bf25",
       "name": "Didit Decision",
-      "type": "n8n-nodes-didit.diditTrigger",
+      "type": "@didit-protocol/n8n-nodes-didit.diditTrigger",
       "typeVersion": 1,
       "position": [
         0,
@@ -176,7 +176,7 @@
       },
       "id": "a8d30378-2294-5618-bdf6-ad9d42e14fd8",
       "name": "Get Current Decision",
-      "type": "n8n-nodes-didit.didit",
+      "type": "@didit-protocol/n8n-nodes-didit.didit",
       "typeVersion": 1,
       "position": [
         520,

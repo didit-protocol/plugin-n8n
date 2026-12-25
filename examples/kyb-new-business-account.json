@@ -37,7 +37,7 @@
       },
       "id": "a85f2cac-826f-5070-ac86-0f03327c9403",
       "name": "Search Registry",
-      "type": "n8n-nodes-didit.didit",
+      "type": "@didit-protocol/n8n-nodes-didit.didit",
       "typeVersion": 1,
       "position": [
         260,
@@ -94,7 +94,7 @@
       },
       "id": "3d317595-b52f-51cc-93f0-4f0767f51341",
       "name": "Select Company",
-      "type": "n8n-nodes-didit.didit",
+      "type": "@didit-protocol/n8n-nodes-didit.didit",
       "typeVersion": 1,
       "position": [
         780,

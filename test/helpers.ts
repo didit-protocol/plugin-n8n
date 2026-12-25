@@ -66,7 +66,7 @@ export function fixture<T = IDataObject>(name: string): T {
 export const NODE: INode = {
 	id: 'node-1',
 	name: 'Didit',
-	type: 'n8n-nodes-didit.didit',
+	type: '@didit-protocol/n8n-nodes-didit.didit',
 	typeVersion: 1,
 	position: [0, 0],
 	parameters: {},
