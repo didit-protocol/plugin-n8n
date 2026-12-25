@@ -1,9 +1,9 @@
-# Publishes n8n-nodes-didit to npm with a provenance statement when a v* tag is pushed
+# Publishes @didit-protocol/n8n-nodes-didit to npm with a provenance statement when a v* tag is pushed
 # (for example v0.1.0). n8n requires verified community nodes to be published from
 # GitHub Actions with provenance.
 #
 # Authentication: the NPM_TOKEN repository secret (a granular npm token with publish
-# rights on n8n-nodes-didit). When it is not set, the job ends with a notice and
+# rights on @didit-protocol/n8n-nodes-didit). When it is not set, the job ends with a notice and
 # publishes nothing.
 
 name: Publish

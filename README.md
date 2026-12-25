@@ -1,4 +1,4 @@
-# n8n-nodes-didit
+# @didit-protocol/n8n-nodes-didit
 
 Didit nodes for [n8n](https://n8n.io). Start identity verifications from your workflows, screen people and companies, verify phone numbers and email addresses, check companies in official registries, send transactions to transaction monitoring, and react to Didit results the moment they are ready.
 
@@ -14,7 +14,7 @@ Didit nodes for [n8n](https://n8n.io). Start identity verifications from your wo
 
 ## Installation
 
-In n8n, open **Settings > Community Nodes**, select **Install**, and enter `n8n-nodes-didit`. See the n8n [community nodes installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for self-hosted instances.
+In n8n, open **Settings > Community Nodes**, select **Install**, and enter `@didit-protocol/n8n-nodes-didit`. See the n8n [community nodes installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for self-hosted instances.
 
 ## Credentials
 
