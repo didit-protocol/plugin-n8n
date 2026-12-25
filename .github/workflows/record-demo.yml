@@ -1,0 +1,54 @@
+# Temporary branch only: records the demo video n8n asks for when it reviews a node.
+name: Record demo
+on:
+  push:
+    branches: [demo/record-video]
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/cache@v4
+        with: { path: ~/.npm, key: n8n-demo-npm }
+      - name: Install n8n, Playwright and screen tools
+        timeout-minutes: 12
+        run: |
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && npm init -y >/dev/null
+          twice(){ local s=$1; shift; timeout "$s" "$@" || { echo "retry: $1 $2"; timeout "$s" "$@"; }; }
+          twice 200 npm i --no-audit --no-fund n8n@latest playwright > npm.log 2>&1 || { tail -20 npm.log; exit 1; }
+          date -u +"npm %T"
+          twice 120 npx playwright install chromium > pw.log 2>&1 || { tail -20 pw.log; exit 1; }
+          date -u +"browser %T"
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
+          twice 150 sudo apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update -qq || true
+          twice 200 sudo apt-get -o Acquire::http::Timeout=20 install -y -qq xvfb ffmpeg xfonts-base > apt.log 2>&1 || { tail -20 apt.log; exit 1; }
+          timeout 150 sudo npx playwright install-deps chromium > deps.log 2>&1 || tail -5 deps.log
+          date -u +"tools %T"
+      - name: Start a small AI model on this machine
+        timeout-minutes: 6
+        run: |
+          curl -fsSL --max-time 60 https://ollama.com/install.sh -o "$RUNNER_TEMP/ollama.sh" && timeout 180 sh "$RUNNER_TEMP/ollama.sh" > /dev/null 2>&1
+          (ollama serve > /dev/null 2>&1 &) ; sleep 3; timeout 200 ollama pull qwen2.5:3b > /dev/null 2>&1; ollama list
+      - name: Record
+        timeout-minutes: 10
+        env:
+          DIDIT_SANDBOX_KEY: ${{ secrets.DIDIT_SANDBOX_KEY }}
+          N8N_DIAGNOSTICS_ENABLED: 'false'
+          N8N_PERSONALIZATION_ENABLED: 'false'
+          N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE: 'true'
+        run: |
+          cp demo/record.mjs "$RUNNER_TEMP/w/" && cd "$RUNNER_TEMP/w" && mkdir -p out
+          (npx n8n start > out/n8n.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:5678/healthz && break; sleep 2; done; curl -sf http://localhost:5678/healthz || { tail -20 out/n8n.log; exit 1; }
+          for i in $(seq 1 60); do grep -q 'Editor is now accessible' out/n8n.log && break; sleep 2; done
+          Xvfb :99 -screen 0 1600x900x24 > /dev/null 2>&1 &
+          sleep 2; DISPLAY=:99 node record.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: '${{ runner.temp }}/w/out', retention-days: 3 }
