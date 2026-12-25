@@ -54,4 +54,4 @@ jobs:
         env:
           # Lets the n8n-node prerelease guard (prepublishOnly) allow this publish.
           RELEASE_MODE: 'true'
-        run: npm publish --provenance --access public
+        run: ./scripts/npm-publish.sh
