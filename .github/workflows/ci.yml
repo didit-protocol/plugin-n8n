@@ -35,6 +35,9 @@ jobs:
       - name: Test
         run: timeout 600 npm test
 
+      - name: Test the publish script
+        run: timeout 60 ./scripts/npm-publish.test.sh
+
       - name: Build
         run: npm run build
 
