@@ -109,7 +109,7 @@ npm test
 npm run build
 ```
 
-Releases are published to npm with provenance by GitHub Actions when a `v*` tag matching the `package.json` version is pushed.
+Releases are published to npm with provenance by GitHub Actions when a `v*` tag matching the `package.json` version is pushed. The workflow signs in to npm through trusted publishing, so no npm token is stored.
 
 ## Resources
 
