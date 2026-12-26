@@ -1,6 +1,6 @@
 {
 	"name": "@didit-protocol/n8n-nodes-didit",
-	"version": "0.1.1-beta.0",
+	"version": "0.1.0",
 	"description": "Didit identity verification for n8n: KYC sessions, AML screening, KYB, phone and email verification, transaction monitoring, lists, Bank Link and webhook triggers.",
 	"license": "MIT",
 	"homepage": "https://github.com/didit-protocol/plugin-n8n#readme",
